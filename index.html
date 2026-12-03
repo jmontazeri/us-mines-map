@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>U.S. Mines Interactive Map &amp; Analytical Explorer (596,615 Sites)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    canvas { touch-action: none; }
+  </style>
+<style id="standalone-desktop-theme">html{--background:#0f172a;--content:#0b1220;--card:#1e293b;--sidebar:#162032;--border:#334155;--card-border:#334155;--foreground:#f1f5f9;--muted-foreground:#94a3b8;--placeholder:#64748b;--primary:#2563eb;--primary-foreground:#ffffff;--secondary:#334155;--secondary-foreground:#f1f5f9;--link:#60a5fa;}
+html.light{--background:#f8fafc;--content:#e2e8f0;--card:#ffffff;--sidebar:#f1f5f9;--border:#cbd5e1;--card-border:#cbd5e1;--foreground:#0f172a;--muted-foreground:#475569;--placeholder:#94a3b8;--primary:#2563eb;--primary-foreground:#ffffff;--secondary:#e2e8f0;--secondary-foreground:#0f172a;--link:#2563eb;}</style></head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 flex flex-col h-screen text-xs select-none">
+
+  <!-- Top Navigation & Control Header -->
+  <header class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 py-2 flex flex-wrap items-center gap-2 z-20">
+    <div class="flex items-center gap-2 mr-1">
+      <div class="w-7 h-7 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0" aria-hidden="true">M</div>
+      <div class="leading-tight">
+        <div class="font-semibold text-sm text-[var(--foreground)] tracking-tight">U.S. Mines Map</div>
+        <div id="hdr-subtitle" class="text-xs text-[var(--muted-foreground)]">596,615 U.S. mines · 229,293 footprints · Built 2026-11-30</div>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="relative flex-1 min-w-[160px] max-w-[260px]">
+      <input id="search-input" type="search" placeholder="Search site, commodity, operator, ID..." class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]">
+    </div>
+
+    <!-- Region Quick-Jump -->
+    <div class="flex items-center rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5 gap-0.5" role="group" aria-label="Region presets">
+      <button data-region="all" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">All US</button>
+      <button data-region="conus" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">CONUS</button>
+      <button data-region="ak" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">Alaska</button>
+      <button data-region="hi" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">Hawaii</button>
+      <button data-region="app" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">Appalachia</button>
+      <button data-region="west" class="region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">West</button>
+    </div>
+
+    <!-- View Mode -->
+    <div class="flex items-center rounded-md border border-[var(--border)] bg-[var(--background)] p-0.5 gap-0.5" role="group" aria-label="Map view mode">
+      <button data-view="clusters" class="view-btn px-2 py-1 rounded text-xs font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">Clusters &amp; Sites</button>
+      <button data-view="density" class="view-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">Density Grid</button>
+      <button data-view="states" class="view-btn px-2 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">State Choropleth</button>
+    </div>
+
+    <!-- Color By -->
+    <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+      <span class="hidden sm:inline">Color:</span>
+      <select id="color-by" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs cursor-pointer">
+        <option value="op">Operational Status</option>
+        <option value="rec">Reclamation &amp; AML Status</option>
+        <option value="cg">Commodity Group</option>
+        <option value="crit">Critical Minerals (2025)</option>
+      </select>
+    </label>
+
+    <!-- Action Buttons -->
+    <div class="flex items-center gap-1.5 ml-auto">
+      <button id="toggle-filters-btn" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 font-medium cursor-pointer">Filters</button>
+      <button id="toggle-explorer-btn" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 font-medium cursor-pointer">Explorer</button>
+      <button id="export-csv-btn" title="Download filtered featured sites as CSV" class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">CSV</button>
+      <button id="export-geojson-btn" title="Download filtered featured sites as GeoJSON" class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">GeoJSON</button>
+      <button id="save-desktop-btn" title="Download standalone HTML app to place on your Desktop" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] font-medium cursor-pointer hidden">Save for Desktop</button>
+      <button id="standalone-theme-btn" title="Toggle light/dark theme" class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">Theme</button>
+      <button id="info-btn" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 font-medium cursor-pointer">Sources &amp; Gaps</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Left Sidebar: Multi-Facet Filters & Layers -->
+    <aside id="filter-sidebar" class="w-72 shrink-0 bg-[var(--sidebar)] border-r border-[var(--border)] flex flex-col min-h-0 z-10">
+      <div class="p-2.5 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-2">
+        <div>
+          <div id="match-headline" class="font-semibold text-xs tabular-nums text-[var(--foreground)]">Showing 596,615 of 596,615</div>
+          <div id="match-subline" class="text-xs text-[var(--muted-foreground)] tabular-nums">551,632 exact · 44,983 county fallback</div>
+        </div>
+        <button id="reset-filters-btn" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs text-[var(--foreground)] cursor-pointer shrink-0">Reset</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-3">
+        <!-- State Filter -->
+        <div>
+          <label for="state-select" class="block font-semibold text-xs text-[var(--foreground)] mb-1">State / Territory</label>
+          <select id="state-select" class="w-full px-2 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs cursor-pointer"><option value="">All States &amp; Territories (596,615)</option><option value="AL">Alabama (AL)</option><option value="AK">Alaska (AK)</option><option value="AZ">Arizona (AZ)</option><option value="AR">Arkansas (AR)</option><option value="CA">California (CA)</option><option value="CO">Colorado (CO)</option><option value="CT">Connecticut (CT)</option><option value="DE">Delaware (DE)</option><option value="DC">District of Columbia (DC)</option><option value="FL">Florida (FL)</option><option value="GA">Georgia (GA)</option><option value="HI">Hawaii (HI)</option><option value="ID">Idaho (ID)</option><option value="IL">Illinois (IL)</option><option value="IN">Indiana (IN)</option><option value="IA">Iowa (IA)</option><option value="KS">Kansas (KS)</option><option value="KY">Kentucky (KY)</option><option value="LA">Louisiana (LA)</option><option value="ME">Maine (ME)</option><option value="MD">Maryland (MD)</option><option value="MA">Massachusetts (MA)</option><option value="MI">Michigan (MI)</option><option value="MN">Minnesota (MN)</option><option value="MS">Mississippi (MS)</option><option value="MO">Missouri (MO)</option><option value="MT">Montana (MT)</option><option value="NE">Nebraska (NE)</option><option value="NV">Nevada (NV)</option><option value="NH">New Hampshire (NH)</option><option value="NJ">New Jersey (NJ)</option><option value="NM">New Mexico (NM)</option><option value="NY">New York (NY)</option><option value="NC">North Carolina (NC)</option><option value="ND">North Dakota (ND)</option><option value="OH">Ohio (OH)</option><option value="OK">Oklahoma (OK)</option><option value="OR">Oregon (OR)</option><option value="PA">Pennsylvania (PA)</option><option value="PR">Puerto Rico (PR)</option><option value="RI">Rhode Island (RI)</option><option value="SC">South Carolina (SC)</option><option value="SD">South Dakota (SD)</option><option value="TN">Tennessee (TN)</option><option value="TX">Texas (TX)</option><option value="UT">Utah (UT)</option><option value="VT">Vermont (VT)</option><option value="VA">Virginia (VA)</option><option value="WA">Washington (WA)</option><option value="WV">West Virginia (WV)</option><option value="WI">Wisconsin (WI)</option><option value="WY">Wyoming (WY)</option></select>
+        </div>
+
+        <!-- Critical Minerals Toggle -->
+        <div class="p-2 rounded-md bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 cursor-pointer flex-1">
+            <input id="crit-only" type="checkbox" class="accent-[var(--primary)] cursor-pointer">
+            <span class="font-medium text-xs text-[var(--foreground)]">Critical Minerals Only</span>
+          </label>
+          <span id="crit-count-badge" class="font-mono tabular-nums text-xs text-[var(--muted-foreground)]">123,638</span>
+        </div>
+
+        <!-- Operational Status -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-xs text-[var(--foreground)]">Operational Status</span>
+            <span class="flex gap-1.5 text-xs">
+              <button data-group="op" data-act="all" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">All</button>
+              <button data-group="op" data-act="none" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">None</button>
+            </span>
+          </div>
+          <div id="op-list" class="space-y-1"></div>
+        </div>
+
+        <!-- Reclamation Status -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-xs text-[var(--foreground)]">Reclamation, Bond &amp; AML</span>
+            <span class="flex gap-1.5 text-xs">
+              <button data-group="rec" data-act="all" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">All</button>
+              <button data-group="rec" data-act="none" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">None</button>
+            </span>
+          </div>
+          <div id="rec-list" class="space-y-1"></div>
+        </div>
+
+        <!-- Commodity Group -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-semibold text-xs text-[var(--foreground)]">Commodity Group</span>
+            <span class="flex gap-1.5 text-xs">
+              <button data-group="cg" data-act="all" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">All</button>
+              <button data-group="cg" data-act="none" class="grp-btn text-[var(--link)] hover:underline cursor-pointer">None</button>
+            </span>
+          </div>
+          <div id="cg-list" class="space-y-1"></div>
+        </div>
+
+        <!-- Map Layers & Opacity -->
+        <div class="pt-2 border-t border-[var(--border)] space-y-2">
+          <div class="font-semibold text-xs text-[var(--foreground)]">Map Layers &amp; Opacity</div>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-1.5"><input id="lyr-clusters" type="checkbox" checked="" class="accent-[var(--primary)]"> Aggregated Mines</span>
+            <input id="opa-clusters" type="range" min="15" max="100" value="88" class="w-20 accent-[var(--primary)]">
+          </label>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-1.5"><input id="lyr-sites" type="checkbox" checked="" class="accent-[var(--primary)]"> Featured Sites (180)</span>
+            <input id="opa-sites" type="range" min="15" max="100" value="95" class="w-20 accent-[var(--primary)]">
+          </label>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-1.5"><input id="lyr-states" type="checkbox" checked="" class="accent-[var(--primary)]"> State Outlines</span>
+            <input id="opa-states" type="range" min="10" max="100" value="85" class="w-20 accent-[var(--primary)]">
+          </label>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-1.5"><input id="lyr-labels" type="checkbox" checked="" class="accent-[var(--primary)]"> State Labels</span>
+          </label>
+          <label class="flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-1.5"><input id="lyr-grid" type="checkbox" checked="" class="accent-[var(--primary)]"> Lat/Lon Graticule</span>
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Column: Map + Bottom Explorer Drawer -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-0 relative">
+
+      <!-- Interactive Canvas Map Stage -->
+      <main class="flex-1 relative min-h-[260px] overflow-hidden bg-[var(--content)]">
+        <canvas id="map-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing" width="1152" height="553"></canvas>
+
+        <!-- Zoom Controls -->
+        <div class="absolute top-3 right-3 flex flex-col rounded-md border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+          <button id="zoom-in" title="Zoom in" class="w-8 h-8 flex items-center justify-center hover:bg-[var(--secondary)] text-sm font-bold border-b border-[var(--border)] cursor-pointer">+</button>
+          <button id="zoom-out" title="Zoom out" class="w-8 h-8 flex items-center justify-center hover:bg-[var(--secondary)] text-sm font-bold border-b border-[var(--border)] cursor-pointer">−</button>
+          <button id="zoom-reset" title="Reset map view" class="w-8 h-8 flex items-center justify-center hover:bg-[var(--secondary)] text-xs font-medium cursor-pointer">US</button>
+        </div>
+
+        <!-- Floating Legend (top-left, clear of AK/HI/PR insets) -->
+        <div id="map-legend" class="absolute top-3 left-3 max-w-[205px] rounded-md border border-[var(--card-border)] bg-[var(--card)] p-2 shadow-md pointer-events-auto">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="legend-title" class="font-semibold text-xs text-[var(--foreground)]">Operational Status</span>
+            <button id="legend-toggle" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Hide</button>
+          </div>
+          <div id="legend-body" class="space-y-0.5"></div>
+        </div>
+
+        <!-- Hover Tooltip -->
+        <div id="map-tooltip" class="hidden fixed pointer-events-none z-50 max-w-xs rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 shadow-lg text-xs"></div>
+
+        <!-- Attribution Bar -->
+        <div class="absolute bottom-0 inset-x-0 px-3 py-1 bg-[var(--card)] border-t border-[var(--border)] flex items-center justify-between gap-3 text-xs text-[var(--muted-foreground)] overflow-hidden">
+          <span class="truncate">Public Domain / U.S. Gov Work: MSHA, USGS (MRDS, USMIN, NMWI), OSMRE (e-AMLIS, GeoMine, NMMR), EPA NPL, BLM MLRS, Census 2025 · SkyTruth (Apache 2.0)</span>
+          <span id="map-status-note" class="tabular-nums shrink-0 hidden md:inline">Click clusters to zoom · Click diamonds to inspect</span>
+        </div>
+      </main>
+
+      <!-- Bottom Explorer Drawer (KPIs + Charts + Featured Sites Table) -->
+      <section id="explorer-drawer" class="h-64 shrink-0 bg-[var(--card)] border-t border-[var(--border)] flex flex-col min-h-0">
+        <!-- KPI Strip & Tab Switcher -->
+        <div class="px-3 py-1.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--sidebar)]">
+          <div id="kpi-strip" class="flex flex-wrap items-center gap-3 text-xs tabular-nums"></div>
+          <div class="flex items-center gap-1">
+            <button data-tab="charts" class="exp-tab px-2.5 py-1 rounded text-xs font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">Breakdown Charts</button>
+            <button data-tab="table" class="exp-tab px-2.5 py-1 rounded text-xs font-medium cursor-pointer text-[var(--foreground)] hover:bg-[var(--secondary)]">Featured Sites Table (<span id="table-count">180</span>)</button>
+          </div>
+        </div>
+
+        <!-- Charts Tab -->
+        <div id="tab-charts" class="flex-1 overflow-y-auto thin-scroll p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5">
+            <div class="font-semibold text-xs mb-2 text-[var(--foreground)]">By Operational Status <span class="text-[var(--muted-foreground)] font-normal">(click bar)</span></div>
+            <div id="chart-op" class="space-y-1.5"></div>
+          </div>
+          <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5">
+            <div class="font-semibold text-xs mb-2 text-[var(--foreground)]">By Reclamation &amp; AML <span class="text-[var(--muted-foreground)] font-normal">(click bar)</span></div>
+            <div id="chart-rec" class="space-y-1.5"></div>
+          </div>
+          <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5">
+            <div class="font-semibold text-xs mb-2 text-[var(--foreground)]">By Commodity Group <span class="text-[var(--muted-foreground)] font-normal">(click bar)</span></div>
+            <div id="chart-cg" class="space-y-1.5"></div>
+          </div>
+          <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5">
+            <div class="font-semibold text-xs mb-2 text-[var(--foreground)]">Top 8 States <span class="text-[var(--muted-foreground)] font-normal">(click to filter)</span></div>
+            <div id="chart-states" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Sites Table Tab -->
+        <div id="tab-table" class="hidden flex-1 overflow-auto thin-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-[var(--sidebar)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="py-1.5 px-2.5 font-semibold cursor-pointer" data-sort="n">Mine Name</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer" data-sort="st">State / County</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer" data-sort="op">Operational Status</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer" data-sort="rc">Reclamation / AML</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer" data-sort="pc">Commodity</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer" data-sort="optr">Operator</th>
+                <th class="py-1.5 px-2 font-semibold cursor-pointer text-right" data-sort="emp">Emp.</th>
+                <th class="py-1.5 px-2 font-semibold">Sources</th>
+              </tr>
+            </thead>
+            <tbody id="sites-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Slide-Over: Site Detail & Provenance Panel -->
+    <aside id="detail-drawer" class="hidden w-80 sm:w-96 shrink-0 bg-[var(--card)] border-l border-[var(--border)] flex flex-col min-h-0 z-20 shadow-lg">
+      <div class="p-3 border-b border-[var(--border)] flex items-start justify-between gap-2 bg-[var(--sidebar)]">
+        <div class="min-w-0">
+          <div id="det-title" class="font-semibold text-sm text-[var(--foreground)] truncate">Mine Details</div>
+          <div id="det-sub" class="text-xs text-[var(--muted-foreground)] truncate"></div>
+        </div>
+        <button id="det-close" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] text-xs cursor-pointer">Close</button>
+      </div>
+      <div id="det-body" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-3 select-text"></div>
+    </aside>
+  </div>
+
+  <!-- Data Sources, Methodology & Coverage Gaps Modal -->
+  <div id="info-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between bg-[var(--sidebar)]">
+        <div>
+          <h2 class="font-semibold text-sm text-[var(--foreground)]">Public Data Sources, Provenance &amp; Coverage Gaps</h2>
+          <p id="modal-subtitle" class="text-xs text-[var(--muted-foreground)]">Build 2026-11-30 · 596,615 unified mines (551,632 exact, 44,983 county fallback, 1,744 quarantined) · 229,293 polygon footprints</p>
+        </div>
+        <button id="modal-close" class="px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--secondary)] text-xs cursor-pointer">Close</button>
+      </div>
+      <div id="modal-body" class="flex-1 overflow-y-auto thin-scroll p-4 space-y-4 select-text"></div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    "use strict";
+
+    // Embedded gzip-compressed real harmonized U.S. Mines data (596,615 exact cube + 52 Census state outlines + 180 featured sites)
+    const META_B64 = "H4sIABK8EGsC/+29C3PbSJIw+FcQmriZ7jiKRgFVBcATexe0JFtqS5SWlOzt2W/CA5GwhE8kwQVIu9Ube7/98lFVKEikJPdrPNa363E7CaAemVX5qqzM/96ZF6t85+V/71yuy9lq5+VOFEZ6V4jdONzp7ayqVT7beakyrYXq7RQ/5RN4Rymh46i38zGfzS7zyc3OSymzNO7t/Nc6r/PFqlwU052XIpES3qmq1bIuF6tm52UUZVEGr10XPxUISmi3tzOp1vAJ/hBHMXTSVOt6guB//ufOyfhwEJxAe03w5+BgvpxVt/NisXpxVlfT9WRVVoudXhaJCJqx4440jPuiP+4Hb6pPRb3A94P3VX0TfHe2vpyVk2C/mufloheIJMD39vrB/1qHYZ4EIlTf7/y99587F+M3Y+q2zmfBqDAjCvbzVR6Mb5tVMQ++Oxntj7/f6UVaSS2o+2g3THej+Gndex1djE+Ohq67/WJZNeWKOrvMm2KnJ4SIbQfZrtjawYtgby8MRD+kpk/HJ6ODoNgdnBwfjYPBZb6YVkAX6ic4Big4WnyCb6v6FmYh0zT+chx+7/X0pqio6e/GJ3ujQbBXwVzOinperppe8KpaTJGEZyfHF98jyaRIf113wxypD31Qpyf5EuhEiIP5BN8NT05G0I/QUmn1Szsi4nT7eZ8D8VvEYUfvj7AjlT2pmy6JBstlPssn12W+CMbr+mM+KXapm9du0wDORsUEW4HOxje35/V6dY3LLgp1aHoM1W6Ii2KwhLaAtuWkWDRFEPXD4Lu9anlbl1fXqyAKBaxOeD+wzfwV6VNO8pugWAX5rE+vwAB3X/0YyH7ISDg4G8DYlkX9cQ1LxmHjrC6rusRtC/01K9gO5aJcXAXjclU0ML441b8U7a+OT9xm+DOvVERBDQvI7b3jEe69VEfyF/Xy997OVb5EFvPfwOKW5QT4nmE1TYPT2Kugv3KRw2SC74CNAXeD34BP3e7uQbN1VU6D14b74XR3mgK6LFe30NA1oBt/Wc/neY0/AJnr6qdyDq3NbgOZ/l9B9TGg7uZI7NpM7rtlXUwr+Ak4KLwH0K7I0jDI3dbF15vvA1gyN8GnfAZjmAE9Vutp8WJWLa7oX8HEG3q5CFawIpY8feqyLmYFcJV+MFgE+XRaGno268sGVsGkWqwARQ38o67XyxV0WtVBtV7tVh93mxU06rffh2nC/i6vaFXATN8BDj6W+eWsCJryarH7cVYumxfNZ8B1kNc41WVewiyD/Ap7WQWAzGbdwMKLVMDNXwKWp3kNC+uv8DrSC+lhcfS5XF2bqavdaQlTDkh83Aavj87GwXflYjJbT/GLWNDnyyX0Niuu8sltsHf+YvD2xXj/xbsj+GqKqMRBLQGfOCQ3GtMiDLYuGqA2zO4TvFbRfvzuH/z4w8Ssgw9WCv7j+15Q/IT9Q2sf62pOuD+MAxB3wVUNQ8al3CyhOUA4LwlYMQGsC2ABi6sePf+4njHxm6L+BA0BCXnhBXvXVV0tZ8XquhesEMfAV9+eHTX8XfHTsqpXBkPATwAGmgN+PoJYL+pgVV1dzYr+zv/02iXPYg7kWHAIe7hCXjALXtdF8TOw8f8PuIH4axBL4DVpMAY9oAhY7EJrZkM+tvKfLEdp4eF+/Zw3sKjrK9wpgMOfC1ilNS4JZE6iz/wFUFbfAG7+Ysfzl6CpZvgJYIvmM89vg0UV4K6A0V4WAegtSMRVNc1v7y3bQxh3Ue/mwBORqd0GdqDf4ZbpWdHWs9IU5BnyKGRCsGoBbbhfYZOA7nPD/X/EXQNM07JLXNvrpg84sCsaX9utFvChncSLsxnsfLfUcWl+nOVXVzDRf5TNhzn8+KEhMvxbsKrXxT+C75rr6vPCkByUmCjSEtEUXObTq8Lu/ouj72mFTGY5MLePJa71xqd4q0wFMOBrXCzXsIIGjLL2aXfxdPWL8QSmC4wWmJYn//9s5cRtIF5EINYm67trZl5My/W8s2psm4BP4K7BebmCOR+926jDXOc/54gtlE7wAP+uAxpBD/Zd/qnEdYTdIidbGKaaJLDeYHjETwk3nWFer+cwffh6Bnj9c9DkHwt4Ynr6K6ytxW3wuYDVW8Nb8FtdAT++w6WJfLAkmhJYMmPEzuP+8rNtMJ960TbV0GrHppr1ErY+ijT4+VOZB27v9lh/7AWoivQCox2B/tOuUuYQdyT52XEfNOAItslil7Bh0Q6c6arO561cGu4NXgz3Xr8YHgr4X/Q9L7hy8bGoaxIQsK9ul2ag3VV2SstpCF3QevCXF/6waUVZPXJM4mBUXK1ByKGudZbXK+BoS0Ib0AV1yuDsGoQZtAXrKb8qHl1atnHYVjUgG7HLYodJRHhYktLqCaJeMBifnwT7SZKGuyKCJ8jHaUcXhvuC5rnanfPOnuEP8Aj+cVvUDYuCZTt4eIX7rNu5WdZDYm/ZmSi1tpyS6M2nxWJSgACETy5vuRkegKNiu/oWFQpHwEYxvbfkgH/P8jl3wDMJygY2XJGvmHA5yI0a5kTkBNkIXO5yDUOYFh/z9YwmsaqCv1wsbhbAgv4SfLdAvKPgIRHcYMMseZj5FAvgNdfY9qSuoMX7LNVXhgejE9h2oC7NyhUrSKgA93jR8zrfvKLvi7dH9HcwHMYoaGvDwT4Bkx5PSkTzK1xZnyJUhB9bVuetklWAsLu67a+bq6Z/VX2i0QZtL5M17BnS71Bgw/oJEi0Do6eQOviZhvgRKLGuUQRFMdMZVtr/829RLwzDYI726mUE+wjeuK5m0++7gzY6Hg0++G7/9Ags274KtX5xJmR6cHAx+B7JfUXEvixA+ZgGe7NqPQV5U6MKtkImsCpYJqAsg/VZzen1yQz6Wd1X/RAFB+fHwbJcFjOcBywR4JENiaAZChLmWA4TpkmUQIANUo2Ax5EOk4PgRsEEXHG5C1JsCjrjhOn1D2J2B+MPiNcP76IP+0ejf3xPY4QtB7vt83WFHHpNrU5hbc6qfMpUQHR0V8gXGmDAjHgt0Vrprgpgh1VnTVgr6y8NTPo2IMvrKf0hJnD9fyquihXvULsBgnmB2gYsCmPq4eLkPR6QWQJDa7sIvnv7Yy94/64XvANheD7kjTitWsYAGKcxMN+7zBvU/K3Qahu6R+vBbBakGS7F/xvWQ5GjqPKn9tGbDcoup8n+o33SX85XJeiw//C1YtwWxCgCHN4MdgUympav/RWUKrOduyvkuqpu2vVDK61d8vHfhmf/kXYpT7YQiqDd01YHI2SfV4sFiBKguxNb6Fmokec9QnJq9HVVz4MEcLMboQnBC3qBCxI4Jjd9Ojz+kZZsO7N+cALUnvUAS9M16pTmQY2/IYacxDIcnpsOchZ8QeF8Y8xuCSyK3WvQZGFTVKgv9wzl5/NqirqOGc498g67ssRpuNYoCf7B8/mAL32AVhrQSBdgt/zDioGfi7ri5XZHJWD97C9GtWwdegFR4bthZXANrxo6fP8X2NLFwswXlwNNCaj59//p7VRLsOF3uDmYxhGoRyi8yZR4EZwDGqoaZDi0fTSdQaMviKhMbabn0cKYBi9AwQCL1Grj6E+xepj/b1gXY9AM6cdjtitf4EfNElgU/PN0wix+guMx4nHn770d2MM41L1qjiYcDQUMImBq1NLp4qrCub0A2YStAa2bBn4fAsFAEar5g4tFjXK7nNM3pP+MmNVPabY1Og9oEVcfgx/WddlMS+Mk3QEpiw2D2Qg218XC6MsvrJZ/SNrt9+ZFOzL0V9kBd6czueLZ5DP4nZYufurW6ItgjNT/c/CmhhU6o5ksduk9mqNd491G5yts1DBGegSr5YrMP4DM79Bo9/cztN+RXq/zSTnDhf0ChP0M24YJgxnXMGZJ9nc7bFbkZR68xcHDKr3Jd3q7QkX9rKfhL/LRHfOzS1CX4GGq+0kvjvqano3wWX2TL5ocqLWbRX3Vi2U/pYd/o4flz8CusFWwXhN8GOHDvQE83MtnJXCBRUnPo7Af9uKkH9PzU3xezWD1Tit8GipsOuuH9PScni4WKKEn6xW8kETQuhR9hc/39+D5fskbF9cCtLSeX1I/SYLdpDy5/QN8sZjln2Gf4kPV19iLwIevceavYQjllGYOjfeihD98g+MHHa6+okbTuB8jVhJ8dngEzw6hybIkbKq+7ImMMXaE3x1Vn/GjLO5HOGRq8GgfH0zza5qtwNlKxbM5wnEcgSq4qErEcpoxKqizoyHt4SmIHUOeCJ8RBd6O4dlbR5wUx5hym29/xEfAJdaTm1v8TiJxEv7uGAd5XK3LxrSaEekEI/8En54ARwNhByrHatUw+kVPRkzck316o75FSwAf6n6KPVPjJwf0EDgrPNEZokAxzU8Qbycg/IATL3BMSCmpzcMhPQSSN9WKxiQRRbov6ekpPW3Qb1G6hZiaT8fmIf4BicoobFfxCa6mE3T88UINM0AUtEz4He7R3q3B4NvL6wqIQGgOgaax4ukO990r+/kNj06EIQ4vYWwPcc7D4rK2OyzEtW5X6/CQnn4GHjRfNtclr0QBK1FKRvnwB/PGD6DhFUivRMIAZMgLdXhiHp8UP5UT3i4aV7k0z9/R80/5lDcibWGzEIY/mm9/BBHJtCJCEq1OcWSn1yU2mdIGC3nKp8gwTm9msFyJK2QJLjtDx1PkCqfACJHv0r5WOBMayhkunrNisWhuZ5/yhd2RKSKDpnqGH5+tixqsqxFPRmvcQCn3PMJFMrquQEE7auz6IlwJJtgYCTYGJe4uwWBjx0zw8b57pUOwGIdJvZzjajsvcLU1RcH7KsYJElrO/4Oe/sTbKuO9Qd9d4FK6WOXXhuHRPiU8v8OJvyuBX5hJp4ixlCf9Dj97B+ILFiFvJkBIzIzhPX4IrBs9pCvGqMAupeGU7xEh78tmAmpIiY8zXJswEcLGeyT9e5Bmgdd3GjIn4PZxAby/Rb/7FeEhQXLFPLBTHBj7MEi+1ni8hEeVRBXFVAE5sqxmt3iGCoIE5Ml/7gogSdrTMc0dIOwQoIQgncLwAYoZAs5ohY3/HYAIw5rqgTwK+SmQByFpoRCh2ELSe9N9x+0A6dOe0uZpjJxXafMl8AFoh6UWPRM9pdpnGp9lFsoQSuybCt+MOt9JrwdF642gBCHXQ9yBzMjMSGkeujOaxI4b2Ro881t1kMQ33QxdK65V7bWD3F6lduSE1bSdR4ZvSvvMfGfaQWEGsPsy7bxL4zHPFI81tZD5zrSjud3MPk1xBHGnVeU9c32477gd2AUw2sz0IpEN6dC8Cyw8Qyi2zyS+mVnIfMftqBifpsSkSAHSCGkLhe3oVMRjZUy235l2OhhRRGn3boR4TmyrtHq1WUsq5u8i+8y0wq1qHLsOzVONLNrNUqPKAlBon0UtPtrvXDswa7fzNK/msG0Vh2GhBCFp2zHfmXZSHIGy+xnXmrbrEDav7kApQoxXDUweochCGUJmNBF/l9lnMUKq82ZiIdXTSTtu6MFSB5lMT2e2P6RcYlcAbpUeMBhDG8VQZKEM3zTriMaZmTkwZFtB7bDFfozcUqXtOibsG/4geGeb/Rny/hQWCj0uEyK2HV8JmS6pB6m2zcjb5YK5TGQh4jKOVwmPAyEG271J61u3XIXaVB5XSVoe463ZWPJO8HlD2u53epZ2oMRCMeLF5wyZnbvCcbpWaBVmdmSad6mD/N51h4dl/KaykGr3hKRxOh4hmZpMB9A9E4S05RiJxzGQ8/jPCEotBOtT2FZSXhOOCyX4LLbPVOdZ1o6MOYvFhAp9XqYEQ4mFaCczJDOeQ2q/E9hfZJ9JhKSFNELKtkLzyyyXIVx3eZV7Fnn8MGVpojqQmUOGq1y1+zZqpaBGxcytQW1WpLA7NepAot0BmvifbFvxewh96cmQ5SG4UFvJoTqrR6W86hyUtWuJW8laLpW23B9G7fPe2KeRVvxMWShs1wRzaWHfJB4Zt5xPtNoREhKh1ONush1ZilDScneAdMu/tWr7kwjFVscyHNpwbORaympZyC6RnyvL3VMPIjzFtlX3Hap5g2NW71JcAbHhgWnKuj8hNiUD2gKgN6GVFZsnAvXk1AChNSjRztM+4DWN3DU2+zHFYcaGENBp2ALmiX0tQyAxr5nWaPgjHn6GDCE2yxnU5cgHJAI8lIznQjjLkGSxEZYZrvI4NgAylLuANoDyAdMpDeVvRlEWuNSNJUqQQii1UILfx96z2JBQSB6Pe6YRcs9S7Ep4b9rtypAVnmHGPhcHEYlMm6IDuXHi8PcGZviRsUN5tUbYuLHkCIrQlDQQmbwdKM7aQbWr5v7UCAlyE4ISfDMyK1ckjCDzXcq+KNcfIUh7kN05EXLa2PIQCzEqI9z9sdXLInIrJKZ3+0xbiFCpvGdW8wOIDC7htdKFXJsxe6fCDhRbKLFmG0GZ9fT4dCDynBrybKCvI08Y3YHCTeuCmjvn5pKYfWw08AStH2mkDgOGuGTDdQEjjhLErTRLqm0N+9jfM30QSc0k2VdnVkmC7K77xGgb7TfU0oFpCcW3cZM5x15qAOkD9ET7gPJfiw0Qt70r7tA2EFp3CgKJD5gR4LheW+ZJ7M4I4S4jlD7rQq0sNtqHBZgrCn4tNYBsv8FdFRmbi3xUkVEOU9QwI8MgUvTIuCe4zSOzF1JUuyOjbKaoLUSG/1GnkTYjwOFE2g1UoF80NEDsP0nwiTKARCBtn6TuG3rNzjS1XlYDGLmc4nqJjAEHqIpx2sIhMTIkZA9oKww6AsRDlaMC0uaN4Wdd8YU6iQfEyEAsZpRj+WnInDE0TyKkZ3KfNh2qdejZobT0X+vIzDvS1AwUh394ZPY72hfoa06sUQPoc8ommjiRM4bQVPGf+d8hrxdWmVaIXZG13ymEhIUSdAJlbQ/+s8z7zo3MGMqoakdOFUXTLLK8CDXNzrOoA4UIJRaSCOnOd6mFTA+mR+QSfjtZB0q9L5NOH+47106MYxX2KUGR16cHZd6s3HemnZRhbRXSECHXJ7UT22eiA5nvTDuogEdRq45rhCILxQgJC0n8MmsVd/oOl9CR2QEZUkLySQYCEn2BwgAaAeU0IA9wPmNUoYTj/hk5Vc0cM8FOb+kDVp9qtQg6bJCGphkuYQdov2k3UBr+vtWn0AUkrfosNJ+j6FZdMEcGBMEInAqi70NWDAsaRNKqIO54wKgubQ8olKU11gW6C9uxCPaDKwuRlza1UNh55qlKPM6oHVlm3dT+bAkJRsJk1JNRjhnRodNiPRKEfP6UtoBZKVnIuFVOu/YAZV3thrumTtVudZU0ZS1TGYA0HOkDwmjY0ikdfKyVmJUXsv4UuSVlxS2NzQridqY0/6EzT6j37P4gO8OXrJqkDrB9pIp7T4xAaVWyVHvjSnEJWtWt7RSH8nZsNTDSskJnHZDOlpmlLZyuwdaBYZ0MJJs1M9cedfOjmXHGdosyiBROZ+3i+w4lPBqR1WRR1pnXnRl7uOhgqYM/yYpPK7fj1In3rH3NqL5W1rf6M39jXGft5HDKxwNnxIVO7HZtMDJcOkDkzDsSodKtnbjlTZ4NmrXHnQh4SlnG+kTkP7GvRT6QtAoJfhMZNwu9FhmhSIRy6g0xZ7OuU+Lbmesndd/QPrXf0C7xntBrdtoE8JaJuDXGQcxPEgMoN9MWo4jnk4FT+pVjDAlqQVY6JIhNaXwKiWEZ2uj5xLJi80S6PZeYg8/UAMI1rTO2DbymrdUQtsd72LSwJ6cIyNbScAOl4RuBkJjDch6Kd3J+zz7o6O3Eb6QB3EEdAu02YcBwvESzfdABtAFCH5CtGaHZvLFPdDtQ00BozJu4Hc4dK0i5fUbHqK611AccDggz1j4iTCpHJBJjsiWSkXB8RG/2pUa3mTSsRaf8hL4hJ5I0fIYBIwbpEMJKSJ2wQKZOtZFladuadE1LJzkB0PeA0ACpE5s6YxkqDSDca0nIyopdWonTaXihxs46NQghNBmdOtW+lNAsJZUB3ME2AtShtepollELWMtBMTJip9FbpJOub9HEosk4OdPY/ybmY2rbAA0/dTxTGm8Tv2acRdxA7Phs4jBDHNjuWrK2HBD7ktLhgFRO4k7S8m08zZWpEzASASt6svY19w01wYfUlsGbtWO1hdgtJBJYUnsSVlptIWUtLG0b0E56ZU7LI9PQvWYAZXAnfIBai8zUqYGwxYN2BjpRwpqgCT4RLaBcP6p9oj0FMTX6qNVMwvabhF8T7Uyt59Ghipal0XEo4sLqq5nqAqTJSqdKyNRx+xQBKwdIxW3Fn9V3SUo6IiLv8J5Q4IF2UsVyCQsIA7RacBZ5nCWLeMOmrdbvu1SdQaE5BsEDzPLPNDetWxPAduoQQmgyHrCu/dCxLELPm3ZXw/Q0Hl8rZSGvHaB9HSVxTtaOF7nrX+54no3OF23SBjt6omw1SDcfmuXYKfyt9nJXyYmce9m6ra2GrZzLuOvDN07z2O1b56nI2GkSbVKMWpWpHQ4N8tyaZl0zqmNwhfI+5PzBhi/70FYzyjexuuZX1zTrmm1dk86NE4c/NI5J9ji13qAMAdVqrtp50FrNlTWEFlA2hMg9ka0eoH2noWkt0bx4rFIg/CfarbFEc6dxCyinYgj/tRCfaL+fsFV/lNNEhA3mMo5WM9NE8xQ6T8JWYVH+cIzE429aQNoAUdeP8Mcm/G+06Ydc99LoNaTopwZoT0SSjDtNW5+cdC7StumWjERc6zbgFWe5QYe3Gv6ddVamD1nH8/Cgbcz3rBNkzZGEFeisda9Y2wRXhDTbKUNvs93zXRvyrt/e9UVDODS6XcTaOGMm4h0TGyVHuy3C+rPRU7r6YEcxMiqTdeh7JoDrh3r/wXnePZe6bOMGWZm2HDgx9rc9DcjcrBLJ01cGCJ1zKJHMJlPXgDsecJ3SUE7aExByoapN513xHUg4gxIDKHUHUs4RK8KUnbxdKO6cobGxOnxnz8nMeVe04SxMyHtQbCM17h3leedkbZvU1Y/O4EltJC7ukMx55pKMF6LlEqkPRE51pK1sFXE69rD8la0/5cwtbx3cOQwiGZX6Rz6iJbKla4fiqg2I5YMXZ9Zl/mmSmxxO+fTQsebUIdd6dZL7WmzEgHRnILZZBqwHPvTsQmbn1l4X7OPw/BWZd+xhTbSujyPmbxLfL2KGb4MleR3a8IrOquy4grrnyWSXSsek4layJxz7axmOaJ8YHskSkYKQ3ZkoQ91BWJ/L6ag97tVuPZnjXtke94ZOh8bjSeFBkWcQ8nGoiW6ng9pW3Tb+TQ/q+m+7vt2uJ9Q/Xu4ePbtR42TO7FlP6DkDOsvBrrL4/vrrrEzJB5jS52yJz/PEPT9D2ykNxeCVYviEsaEoqMSEOyMQ+0+UD5hvyKDSCb9ojXGBgDJWtgeYr6QP2J5SBELzTdQTxnSjCDv3JPGfEGAbcCPAqY2OnJdB+v6a9jjAenI2unWie4De9MQ0TRjoHi7fOYOWPhD53crWHSU8/tC2hrMZWyUwZv0lcSeacXuM6ikZvvrRUUw6KktqNPXw/pmi64d63+8oFvEdLTm7p6bctZI69tPd4x2rf6Rt3LffEw7g3Bqdoa8D++ExbCZZa1r4llFHO+7ozb5G3TZNHf6HnbFmUyLbJKK7bDO8Dxne1mF7XYbYYZUdJtphr5K/0V036T0Hase1KhmQjnNbh3BmjqsTZ+o5F67ynbuSncixG6g9Fs8SPkqPWkB7mmuk3TcECP+11G9A+ECLHdePZpe09yT1jG17mJ8l7cUoVnCjxKFXIxD7/cT+cHTbtHYCi8IWUkM54aIOsoz7MfJKsO87tUpx4nCKKyN2rnBcyy3yEcrcabu3vnDZXZy3UVlelNQdBU3ch8TmCJuOttm2iV29s+513d56M6KidS93HM+pO9Npv2F3XOewpHOMIvhWlw0Bid2TJONTNOsf9hzMdE3MhsB4l+WcH7pVGd1QtRcJxcZb4nu1E2fwZe2M7rwW32sg8p+EfmtR21oLKBe1Ze3p7J4N3qKKaNDGNXVUWU/JFcw7Q2PsyFZLNp7TpKsLY7PvveC4yLklESJHqfQ0Ii8ITDtXqXnmhYS1bnYOF/PfVN6bppWk8yy2UNaBEudkNfqY9yxqz765FW+c5N+Nvf68GSXOu+i+U53vtDe/rHO+nW3U/7hNq/9ROJz19xntU7fBcWnrwrHPupAXOOdTxdCISGe0FuvB1Jt8m57XM2Skem7TjktbuVNnz89/x9Hbnvtbf7ANVkpan71/BN85nLehF4kBYncc0HW13nHCmsnRlI2JmkbMEaL7xk3H7OkYRCH7Ka3dpH0jyjtpyzYA0f1jqpRt+8QwG+pH+kdb4j6D6rAun6l12B0PNPHNOAu4aRMyfrQCQHjHOUYbUvdcLvcFQPvd3/F6/qSYzSiR5y66GKMeXYVLcLACNDxQ5vFcCMcBj7Okh1cONIGwYlK+YycYTOBjjAPHAcEeiRW/jNTFu8Vpj0OjhIEVXzzGyaN+zm3pyICyh+o+tRUBh0t6HNSPjWGgk+LGkojhMOHGGIaVoXsUPaRwpBgfGNEFUCkZVDFft6SnsKQlXT1OFIMqpZf5W1BHBN09jjLzVNFF0yjhpzgSjE+kl0HUIwIB+3HCsJQ9kvUyYxiniZqfNs+Fpq6VfZ16JhShNgA9o76VmrZjujWcmaYSQRcpM/uppjvDWrQv41GOeZkmAavDDFMkNAlF6ILVmPDdcWwKnUaITQH8MGaYSCegK8FwIvkKsjKv82VeIh2AQjIKspThOOuR8pNKA9P7YOJQa9Cqwb42YMJ3dSMGsW/URjPzNKJL6aFkENGNzMZ8mzIOorbj1KwRCwLrStuG0Q1iP5WEAm2mKBO6/0oIiQnV6ASIY4ZjyXeUU/M8wimiH0ya5ykjMCM4oo1Cu5DBJO6RT05nDKd8p5URYloLDd3tY1hCwnxt8BdGLQx6J4MofmgJKQPFdA09NQ9hPxP6TEeS7s1H2owalzLzUHw1JexlBrTYMw3RArJ04Amn7EHDK6fwbsL8F5Gn6P40DQj9BhzbnjIYGswy3onDsLg1z3F/IGYZk5K5BmA2SRhOJWM2Mq9njFnbuuSlyXRSNGrCrPk6E4zaSPqfw1JR5jkvzTT2QLM9sfWUcMvrXPL2BMyYp8gnUNqZgePCReRm5uWUkgcIDw24Pc00YuYxmWkqYuQaDMaEXDvkWBB2pXmIqxpPSqjdhPkmakuKYaQ/op/4KiqmEd/VDhOGBWM/Sv3H0izUhIgHUkHY1iPDFzTDOGzCvulNmXVtHgvF2A8ZDDODfMKuZlICa2R8ambDmVkJmpmhRT4ucEJ+wg+RkA73MJCY2AKv+sQubJJiCArCve1XE3uPLUY05xEwY1bM3pVpKWLkCwPiekksr0qIuSPy6VtAQ8bIZwaUEs0R+Yye1Kz1lDk4PlcG+0TajPElDL4y2sq09COGmTjCICjtG+RntnVl2HLqtYZrP+PniZFMvIVTWr649oWFBa39zAweWRgY26np3Kx9bacakWhK7VAyWvvCTCzhhCBtQ7jylRlWQujnpZ7xRohYzsdGMIVmA0ITgtBPktk0lbCFQNcpyR7FZ+gUw6UcceQL+vY104KWKvpAI48WqBFmhg/FDKeCOTwtRjw1kEwLYZ9LJkbaeV+wyERVK2IRSVsFnxshSfsf4FgbaihvPEgN215sNoNgOGNiJKZ1Qwz7csJ7wb6rmcmbpxlvBm1mEjI1aAmbjlOzhPFpzIwobaeFjMi8LLOWHJJFaMIqL76rKDWHsmPURA9pukWVK7GDYhUCXa3m5ZTyrPD0Ilai0OqRDGuiZWyQZZ8LVgoQlmYjIchyjKSzZFgmRjprfj0zbIyYniSJSUqxaZ22ZWgUEskiFNlYaJoXwpDOPE+MEFHKdGdIR1sF4MhsJGE+V0w7YXpj9cb2ZfaRnRhRLrFo0SxC7DRYQBOrRzCijZSaUdJGilkuoCcoJcqF5ltN2g0v9ojWALoqLHoFUU7YhjOmXOKBgkUoGn9EOXoV2EHMhCPtA40RwwGZEkbe4v2CyIMFq1loB2pP/OBjywA1NxcZvZTEuWTZR8Jfmu5i3nSh+ZzpJkzrKma9NLGwpZtpTRiymc4T1syZTpKYOfqshelKs16VGZDJZt6lDSjMcmU9IbWbl59ikLduJ53aOUrejzEzVgzcSzjfjWIQtbDEaMN4yhQRaZgpSTI20Hgz36IA1Xa9sH6CgY40P/ivYZA8Ss27IuLzeHwsfVIlNAnSFDTDkfQ3GcCGVrY5qY200gwnTKrYtGYsCFJ40CGRGPYo/OdG8aAkGcwdE37MepxgWWYGlxnRh2BMtCIjFrs2qkLcjtTKKgyui4lYzJg0q72pwb8mFQeJZcaBs07Z5MaHGdEqMaBmfPPO0KSEYJQpPU2ZbaBAMjDjP2KrE2HD1CIDK8V7gxd7apQto02hf0sbiWRgJf3NkbKqJ+x6TvsG4ywfU9JzSDXWXvdotWnvdaNRucd2q6W0PLLMiA2eDO4O8zRhribt1FgzlqZp2jsh6zEIJoxxfBkzCmDPeC3NwAnSOmmfk2RELytOREW8FhJYKpJhJIpIjE6vYl6YeJtcM0ztabM6ML8APVe8H5WxGTDTh2KY2IY2XBhdDIpdC+RLwAtkwvgxEg/Gq8HmOTEtE92P2TQQ77GxC9AdknHzPB1NeFfGHlKscNIlLQZpVyo72YT3jTJiFW9kYWsYmWFg7pwXLF0go3QZtI3othvl7iC6YJ9m5vyYfRN4159nmrHVq8yKxDQFhAmjkmPqjIQHR5sF3495cMq8Tz4ZwUY03uzCscqMlxhmkcDm0cUbMUzcX1pEZoxYaVQsxcqgiM0axGFpnrs201Fm7qTiYRaOjGePo8HkKIJnS/sJU2FEPFvSfzVrQkhnssoxZ0TCs43M96SU4Gxjfk7YwqQEET+n10PeX5Qqpp2sZh0NJxuat1F6Cynd6wTGzOC08X9JY4fomLkrngxnDJMkBDlMuNHsMsA1nDFIqNPG7NMRDQbv6AnzWJtFJrk1EfPUiLdjcgnFUyNtzT23c4tpHUlDCABDM7fIDI44nzSGsmZ1AydHWgLAtMOknYyidQIblgwTjDRQvGFJCdVGS9BGYmJuCSJcbAinWP9CFKb8vjS+Q9LPtDTLmH2r+Fjz/o1N7yLlycrEwBlPlviFZq3CHBrgICIzVzMYEouoTJjBErdAFSszvZm50ucJMzP8mRrXvAcQRZKfk9RFwqUGznhRhuZ7mrthDwgaXhQp/3X292gjNpVxPuI1B7soDUxbAneg+ZxYpzSsTSdEGJxLbF7XPBfa0NpYkBiWkRhYmMllDJNirY3FSYLS8JeIYV5mKXNaBxtTEd83syMJqo1Fi8nVTHuEWyVYImJ/EZMqM9+T7wi1h8h8L3ldcn+ZoWXMxg9KDLPpsDu8ISQZ96TRkI/cDE8wbHpTeH14h6oCUOLSdTN/OW+u85chyE8ZCkrEGCSU63ynx7lLfyg+fizqprJ1RHYoRwR2gKYZjDPsxfA/yuUafPeqXK3n5aKiOg3w605PYPq9GusjYIpiruvAxX56wfExZhtsO+c/NiftjikY9qFZ15+KW/xBo2XVU8BO4gRvHIOmEGWUjmUH59G7KjARH479erVaNi9fvPj8+XMfH2Ey9Rf4bHear/LdGjNhF5/y2W5DdUR2MBewq7fxgXPa/xvhZu9iNDoYnn/AvOEfxueD84vxX+s2/71913T98tXpcN++5tW64baOB+dH5xf7B73j0+Eb+tdfuduq5hdOzw5Gg/PTEVUycuSRaShiFbs8mYPFqphhuvlRNbkuZrPCUoyyEe7l8+Ul/OoIhlcBSFiTezECuoiHKBZiisn8spreBmfVZ0y4PCoxK7Mp0cREa4fEf7iQwpFNKLyBdgJXYNjTMlMwiJipp1WKTrtvnHwqjJWSuKNGZ4DTmsrvYELh64CLtvwp2ulxqsrxsrrJF0VLO+BlofGMxrDTYMHDS5QaG/5n0yNbug3mVJFrgQvjxmYlx0TQ7RDcn7v0SdGP0MM83Ewa+hfR5Z9Bj0UFxDDVIj6sOeXyb0aQMArDMEJsYLUiTAy+ezI5qUaAuJMKk2+XwdFigonNKQvzG3hpMSsKnwOG2hj0cawA8xr53F61XGImae+f4eNdtIPZShoZKfFcaBMDOlSmDG2m1dzyNsoTfFLUWD/K2x1xYg5GkizuyqLj8moBos5ja1hkYq9aFfka9wYMhgrQYYryfAGt7bR9d5ja0UNsTeI5ANZYTGSmNZNHxikq/d84V9MgtuMEiTIYjQ8Hx8fB3unF8PzHAAe10+PkuSd5DS97wghvH+DxAJ5xg3n9iCwS91vfOx0cB6OD8enFaO9g3AuOhnu4jdrh8B9Mb79Rh0gjSr0bpqAvhlaJoLwsHXL1FvN5/a3RTIgwFhlK7WMQ6bNbECDVJ6c9UKb0NldySzIMgYj5CF+pJyh8Z3VeAlZMDaY3WNOGCxeZrWZ0iHY0X7DdOMFflMCGM8TjLHvf9F4D0wE0XpQRo6N3B6Pg3dHBe7vNKBf9xaL0CZaABRCThp6m6RP2mNcqbS9DH9frI1tK4ylULwlTFSrDAuMowqOtZ7CngIsA58kQP7DEr/N5sAdLHKhhdhUlNR/ns1VwnN94il0ISnnEftEwe0SHeIu51CfVahVgdvSAn1hN3PW/VX8AxR9vWT0L/SESoE2lkSl3sMonlg5UAmG86gdUmsFXIVTMR1tYDtaQ4ajGXPFWb7hAPWLK7KyB/xQFyrN6uesqKgSndRGcWrSgxt2O4yGyyGdDFh2GaZRQ4ZF6Vfwc2PoiOz0usIDlGH3NLuyLLOZzHI8ub6rZtKULF2UI8EdT5Zu3RNvZdmuHIpCfB+qzMATejKgHyV4ZTO1VTrE+IRsH7VAnQCJ214dgsafyC+2bbi9Wt25HsZ0meDf+mVg5aRjCIqVKN+WsaJfwTo9LcMB2mGDBoXZHxHhqKkhxVpHYsCHEvcbQxESzxnW2HfWU0PB5GP8yjJQkAbHCml0No+rPtugT1VYawzp+VdSLHLusWhqovqQjAqwwlLiNMcIyZQd5vbpuUBDsdH8LDrjyahMQoU7OuMNWWpAjlFwBbmjbCYXHsM+DUAr0GiUVeYSnwX511RWwVHWL/KFYTDcY1FjMKnhV1dUay0jTKY3mIwsZO1IdF/l092/lYuIIhb/08Bd2ERSTm4BreZnd0w5jO1FE+FzcM+iskhEu0fNyNi2clsvVp/L6v9bFauVpubof42EqXtuI9Wbtqm3IMxFhT9CWaPvbiv0kzTrYjyPK/8CWx2L+ufz2pIcOkyhGhv4KGf6tJQKVhyJvZeH7WzLBoYqSfP/6EVtwD7ZXNQv8KlN8atM13tsxbCcMlQIAQ12FiZLf/NaQYRiDCYxnZlh4HCzAMRXY4nJYJ/m07Jyiqb7Gc/oUg295Zzzk2b/TZNvXduzHz8fmk2ABq4SOT2piIrAHbhxrOifb/Co4rOoW/3gQLkxoV5plTzgUG+af8v9dBeegKTelKSN7QOWaPabF9ocbz1MPxyIsngMGoQyzVAnj11IyvefZ6l3O5h/ms7r55twoMpSp0kiq9eQ6X+QsWoI/4cEwlX9zv3tuLkFbSPSzNHkCa+u0XOezxhKs7XzrdtIUjRtnIs2EJRDIJthiXfrkbSHjb2+fxWFoVOfjvWAXPSF9cu9+gknQVjslH4v/q0+tDAPcMgz1TYlaMfqh54Xn6+ft47rZTg2BdxqfBXMTYLrFKmIbfV7Uk9tWD97pcbVRdGv9AA8bMGjqsgH1F3PpciyjVpnVuwYz3BP5TvtvLEQvAVjls0kVuA6M/9f1vJUOilLMPA86wATjDL3hp/nNCloOXq+LmbEeh1U/QEZF9WTfLqqf/MOTlMJIKYbpcR41Xi+AggWpXJY9tV1vJwTdsgG5k+goM6eQoHjhVf5/+snI72vOqzCKiHXvzcp5/pOV+lQCueNxx2vXdJcGJL5ovVon1ez2EgyQ9ZxNQivubXPt49aZ1Xb6AEHEc9kZYRri+Tce2VdrdFjVIF1RQaES0GfV7MbRAFObYOQEimxjjcSoH1XN8jpfsUHuQeguqZoc7PrXeFg/K38uahc25nrdHjeRPJuwiTALAR3IIsblfNmQaKAq2+dYY7g97qBbzHxTIFSxJcBrQAyQjP1V7RY4LWe7+3UZmErdFvGuq+2Ip8KVz0MsgBIYpujXPsZi4MFrrHeOPIJKko9hLV9Xd+K5EnYgpmFkedC4nH0ynnVyRzFsvFLo18VJBaAr4TkUCgTX6XYSUF3K5+FMx6M2gXrKMQZp+bYf1R9/VeTrj1W98m3vmO4A4hW17Clc6GxvHLhfnCfEuNdd91uJEcvsuTAiCUasSlE0vq2aBmNA6nK50+Oq36jtNyt/P2AN1pRv6MhMdvWj+wFcx6S/LlZ3nIXWinNdbycEZePLshjs7NiGjyisovuNq0lgUsWRUnTgNF9ydA+JadZf0eU0KlZN9TF4lV9dUTFzLm5/XH4CqPHjgTDOXvL95tQ4dWMOcWjV2G4kKoU/3PEfugFtJxbd038eLCwLBUcL7FUF6FDvr/P64w7lLkQt9jNGjHpCBG+KmHuHqbpzOO6JEyAGNQSkbUAzm4B9+N3FePC9ZVyu060kiKjO9vNwIkZhqLPQHDcdljNj2+1Qong8PK8mq/yzHwScZHxhPRLpY5zrpGwa/LNcloF5eoeJoePDDWE7QSIqgaM12ITZt78t4lBkZPju5aCBzmbBflFOEGnjaramk8DdvVnxqZghAztBpff0EN9e3+bX1VXe7hhB4oXyb4l0M8va2gVuFTeQ7ZTBG6wbt8o/Lezt9xX0SRjrCBn4eA5mA51M9GxQ+3s6DqwWdVX411AyyjwT9mUctzTgz6ZrjAeCzTM82Gu3zZ2mUci7brfHVelnE1YVghiN6KRhUN/kiwYsvfaQ3EY0DEYcgVj6ehdGk3DSLtXeYNjuIJzhpBpDg7bX7TSIn82RuJBgjMXEpA4Hw4vzg+DfLwajESpPb1FwDAu0AX0/uEYXCF1Cd9tgj0JEzMJHhDfXJjibn3hSou1vO/apHubzwH4K2CA30MXw6HQYvBod7b85CE7otsg+S4666l5AUEpzdh6tt+H/sCinxeyyqK+CExgjcqYmuBhbahi/rOv7AUqoZ+Mgj0PQThAbZ/lqZQ67O+eiRwNy0+a3d6wJzECEOZmiJwgFsb35dgAPkCN8Lo6pCBdnjLcr3loD7t/XsBeQhQx/QIlQgY3WFCs/5jbG6/iYsSKKbUjCXr1urgsgx6u6uikWeEiE2qsXv1PnSzbzLMHaQFw3BgGkAdpE2ykjt10/7M3rafPtqbbIxSNEzWBelz8XwWCa823QHaptgY7zxapaVRNfZiea02vpMNvIuULXnGFUxtJznT0gsJ+Ni0pkuCpRhRzsD8i2O6H4gqK+aa7LuvBZk5acHEwY5hR5TixPTT072DsaHJu7b6PB8RivpeGyd109gPjn4+VQIfAAtG/31/VN4RapW/YjCmm78e8BgJ5K2Q1E0pcm7Plp6hIue9ffA9iPn41nFl1uisJpDkZnp8fB2fFgiLFR7/Cv0XpFRrRnrSXC5PASckO4Bp4PzW9tlGzb+IMmwTNZ6FqjYpiSbVyuri/rcnpVBG/W+dwayG8u8C/4AfHSlzLlZNbR45GA21ps+3R/JkTLDxPYEHVVTj98zGezS7Tuon8pAxnG36ybl5tnM7l5mjak8MiMzojw+tenErNmcPIF1oraCwB0q3IPLwZ43qMw4kMKobJfYLK1vW/fHZF4LpqpQm2EEr6AijO5JwXORu7JyXpRTsplCcwcKyiZpO5RlGyjAcI/BVMg7bqoV1UwKicoCNoet+I/i5/NvQo8PRZ4YfRtvsxzu/4H6EHlHXCI3rvDalHN1rN1G7uBOVFTTiyU6GybfYDmQA3WQMuxDvf+vG9ttLbz7YHL6rlIZJ3ZZXl6eZt79tnJmb3bUtSL4KhBydzY3ZDPSiQHljGQGdcxSLJHxcZh/jkvyw2pYdpBPCo3kuhfiUX9FmIj1Ha57uWLnEJ698479474oAh5Fx3mjIorisvEvLaYRAxr20SbTAcMR85ra0iPl8WkzGerWxeabF2tbgCYJSsOvXQJ94MMtp0/fJMGdJgAYuhW4/tyNjcpK6wM2T8gx+vnAOT4ataJAWStFpNntiGA+eIqXxRN4S6FuV9IqrwrL/F67M8tcUwklBvC9lOhZ3NdLwZk8PIcQwsHo/G7o+PjA2dkjFCmANv5VE67Z9min5HTSfRVJh5nY6fHx0fj89NhMB4M94O905OzwfBHY223Q3ggpuA5CBfY7y/R4wYCQlNYZu1uFw8POZL8Y8cHG4MMSYkImUrttnhV1LezWYlHQF0ostj1+uA/s+Iqn9zCXD4VdfmxRIwTiu/8tXOHIwEIGO6vm6uGkQ6PXzTX1edd/Fd/eb38f6fF8kM5/Tevx03Ix4nvH7wjnP8yjGMLD2GcWlhUqw813XqHGd7BukhFqtEMe1fWVyVK735gz9KCMVgFIIV+cozq3ZEJ3+efWdTvYInQBDNmYprO9p5xeyR393zOksN1/oeRw/X4tZIjTBIKM9qrqvllE7wuZtNmmdeesnVAx6NX+TS/9rytWJmX8mTjBUp3TmQ/JxIMy+oSNkTvHGiZz5AU2iOF7fiPI4Xt8asjBSm7qGaGODyH+QH6Xg8ozcHCSwiC1b4oKBDLfek02mZpjCmSsBMvcLK3dzocHhwfB/un7/E/g5OD0dHeAMXFyekgOD7HI8F2KI+7Sv6ljrF/rcprt4ySKqWsUot8XkyD05kVxMFZuQqGBWyf15hJp1xMqtmCDHigIZJ0H+WwJWVQfYTtBBvjsszpJkwWcdRthvR8QNB3tpEZzB+4jUyPX+U2kqBwZqGm2PKi/gwCxgRtgIXdP+vbSFtMYHGWIxXKyr99kUVcbi7KKJnoQzEfd9q/e9raDmR7DHqKlT3N7hHfekrRWMRiU0rRcf7xIypgbNCZjKI5JQpr0+1QZBTmE01C8YX5drrttwN5ID4qfDa3J2UKqzTBmIBXM+CAwfn1GvNMbc+VjJnppa2ikzzhWrhpMXiVN+ViU6aEdghPvQ2eZJqKuspQRIlJqKfhb/mt5xTFBKwyo12Uz27K+qab/HVyXHjXvzFdemwqg+lEPZb81WuxG3XbdvoFaSgxaX8viYVWMmQCqThL4m+dQJiyExgMJXwZHgTDU3Pt9ZgvFpSzO3lDRcIpLjTddXosb+jh4OToGG17L9Vrz0sWyj0/nUp47Qb0DJmEOomYSkl4N9Hrt5mXN+Z0PG1WUJci/t3dJ+QV06YKV0Q+mEdz8nZaphfdFQMXA9wO5JH0oYoOhpMwEVKZmHYu9/2t53RNIkEXlwej/aMhVVugZK6H1fKmXDR+xCjlgMdiTxSrK55YcIFecblcTW+PEENiZDAYv2ns8lzEaZhEdy+Sf5O5XDFJYUgRhCbZi58iEVXqH9Z+/hGswWVKWyr5lLoKr8AwKk3egK6S0Pb8VCUhllR7HToOtU1IohMqe/dN7xvMx6YpO8hZdeUoRNngxtV6dQ3oWgWv87K+zBc3gGYyiYNBXeSYxIWLi2E5erElh6I7dhuvwMz9Djv53h5euq4fSEb2bK79Y5ajROKSHVVNcbme2kSK7KepX+xVYKXfVrXNwWRf81IwpYktBSufsH3eF81qXtV828frtC1L0o7pydsIiwL3VJbCBjQJxWWUYfHKZ5J4KZRhCGyDZEINQr2TZJGSYb4t6k7esjAy9f6S0N1f4G/t+RgfGFQ2zd9FMMbEjPlP1kZ1XW7fR1H6XEzUWIeKA7f21vPLoua7bA9m9EupFDRoa7F8QkoZTLcYeG27BH7qTrzYvSxLWKq3p5Ioy0L9PG61RaC0ZqQnjapLUML8DWFTVb+/xtubZ2WXJpGyJWHFIxmTXcsmf/X9e6BuENtJo8VzSrzEKUBfoeN5tHZJRynb0hhmXn7KO2ZnlrG6HCXqsf3hVbvym29FStv99lw/WC62J7WSWWjyXEbQdfo1lKX4vRPCCU1xja9mVTX/WBazqTvaNMngquk0r6e+0pzpiK5Np9rFFcPanyOTmuW3TfdEZ1hQAMfZukYf9BleV8kxSGOn7fsBujyb2+sYh5JS/PVpftMt67K9jJ809Z7FkzKT7dXlnPih66BNK+Aq+ZlBbD8SwOLTPcxmFtmtkqZY9Psb3ygijDmV3tuiWOWTB+tRxFSkG2vh6t+0HkX8SDI/TJf1XO5NqzDWVOkLVvVyObNpg1A9eldO4GuXRd+IZptS7hzrLda+sEmoGGioYBuph1JxdHv685Z+/CO2dpTbaSay56IHSBkmEV1i2z84OKObVoF02WH3y8lNsWi6VZBCYnBRP07TJzC4s8FocHI6PA/24K+L0cDLDms6foAMeDYTxSrGI27jjBEbfWbfdIZYLEYUphiuOr54TfuFyx9hLtjOpsmoULMQfSmekrl3bzD88XQYvL44OHYxf235I+5xO3HIxI9Vliib9Amsfv31lHz73TMDxqZO39EwOBud7h2Mx0fDNy40k/IEbqr7huW3eQOl7mr227yalQtilK+ort8Ms93Z+xfn16ACFoF5yUuY6QYhAP1KSbE9QlPoZ3URmHP5UX7ffFZgIMYDqQNTY2NmWjw1d+BFf9wP+MfdIwxxcwc0bc/bw5f1c8piikldd0yZ0OtiDrpt66Z/vWcYDiU1xVXfhtVk/SxOaZ+E2iVbPi9X+aK0WWW9H4A09aRaUCRt+Fhv7ageoNGzuVcZYeITKmN8kF+1Za+3Fx9xZRATR5chKgozRxX2y/T4V/qlbdo6lV2v22mA1dWfT1y5Fgol7ptytgoO8CKqLV21NV1dLDhdnU5icvRv0ZHbsHLTBf+xwX4fllWJvoU70X4ijjLStWB8vWKZf1gsZ784utx0/EuC/0zXL4dnxx9GBycH+0eA4tPhbx3RrJSm5Evfvc4nJV4G+z4YNDnwFDDIP6IH/tZWEz8rsV5yx7bEUuJRX5nSu10f5aBuikU56d3ZE358ue37qdGYWN5S/CaUcV1/jZRpE/WTH78CLvRqli8m125rUJ7+o0vMJOSS9MOqBZWUct/IWGzJSocSwRQp46tH6C4A2yF3Ytz1+wB7ks+psl4Y4jo5PAnaA2F7UZir6+1XNZCmW14v7keR5DpJMnkgLdTsXl4oU2KPe33gJtizOdHi/HDm5lExdzdbgz875zDlpDsuV+jbHZWfuoTQ6L7P5Bcm/HC2hut9ewRs9mzKHUpKUYZ3FI/mc9B7DDs6v1+oAswujccmsTvXBfbjzAj3j716PSkvgWwH50Nrg7s+SIAqz2W1IfZ4i6L0jaZ5wlz5VKjrYL7E3EJcE52qo9oUy+QE3qA0RUiORPVlmD2pfKHY1EmbbtmM40HSPJPTkhjRQSwCrIZVuQgwoBFshzzYDd5X1ZTTg+BtbWBZY76wzZll8b7Kurm57WSW1ZK2jVRic56cu504yeFM8XZA28mTPhtPL+ZBVuSY+CFvsNJ5t57bmKpPLpdUCd2lRtMUagx2QKQfP1V8NVvD/sCPcyCMyYZQtikFreXnBvJgstnw+dRZiBPK+Du5rqrZdbVuChLtq5+dYKeL2AMQ6Ld+yFCGRS/QPxK6I1/+rge0hbnnfoKj8rLAalQUiBeYRPJuo7gxPJBJ8NmUkcZUsCKSxmd1AmMEvfa+RkRpaAfA0jqHIwleu8cstCb/7wYt68FW284fSPn1bIqQiBgDeBWJFDqFArvcbQpOfFrUdRW8ge4q/+K9wIv3mH2ozbL2y5LRugE8kGPq2VRri/HuFB0LwXcHAYxiFJyNfjyFv4/Pg5Oj42OQ7P/+o821eZLfFk2HYaUJbQ68h7wl0ear9c8/l8HFopwUc6DGgPNsml4fpMFzMT0wPYpEx8RbsALxQMjuh/fGYQsz6zhsVV+Hghy2mUyfnmCqzZ6DyWnXs6Itqd6OYTtFxLPJfEo5AunO7utyWvoZpx7NR/jY5Xv5UIop1+3j9+1F/NxSE3IW8azNBHyYXxV1wyUmjYfXJjPfdEqb9bUSlM9cp9vzyd/NCtx3+csfZlfhsymhFytQ9oXihFLTsrmmuhMgJkzqg73KJIz8U2Rz1R7ni47FjilbRBT3Q/14Hs9tnXDeWjOS7ekKn42Oi7kbBaVQ3gPkw/uIsWCwgD2AeSE5XeSr/Daf/691GH6MF3eyRsYxZ43EWKDtGZwP5su6oPIZYKr/DExuDaLJXFdoR7CVHOmzySKMKd0z8lQMxq8uRj+6KBLKKX+4RhJN/dRSIV+ox6yObdJyWO3L69KU2msBcuxermsS5PQbpaS0yfDavrdHjzwbJwlnBoxsMkJYsvmC8kA4mU6ZCukIBG/BrWrKTLBYFJNVOVmvTM5C8mDFeI8+icAkjJ+udZ2XYKUvOk36OQsjjjDRiU6jB64xbDkT+Ta9wZT9NNZ0WX4G2lLwDhSF4vbhlKsRp1zNxJckQnK6mDv4avveTo3oOZxQmSAGmUi6YvMG7/LU01XDIdS7Bz9hLqNeMLzu23R5qM+C1uWnbJERmIiYSDL0M+adr7HSRrHY6QLeAbrr9o/Ll2d7/CrTGUUKRGuMDOIAy0R3ardiXrYfqutOUC/69rCIN6biTttrVpRjaj0PbCY2dzxyP0Vb6HfV3mBA4vc5VbcZ0NZt0tLl298mAk/0QmJYK77egwdOzhU/MAVF79XNwIhrlCg6dl4tTHe7nu/arLcuAW7PO8LyE3/Znv+4xF+2x680lSFebpZ6Q8LbYH+9rB7Ne8uHiUqpuxGKO12gw61Mj38gtzI9fs3pJDXdRVyghbAlneTpT6SK+Ye5lOQ27Ms2eX0nl6RLr9o7LlfX+F/Duu4nlWwJki9BJ/upBCwUH1bVsvqdckp+xfQIUyFSvq5rI3regQFSoIFY/te6aOlCVU7el4tpU9WdmpSUDxo0nzBxNrtL0b13XVdzJIaNkvNo4br+o2jhOvw683tmtsbF67MBnnUvqzsJ7c/LBWqkd9LYo12Ychr7J1Q/wbbP8glwn4nLXR89xbEYJc8pkadNyM0xBaNycj2vAJvG12QjGign9waXIliESihKB+2lX91Kk43N27iT5NHAhujZHKArKgODhxFguFU3c98B7xJBn19X87xpM0Gn/VhyJuhMZA94sA6L/NOtdz5oUta4Lv9PinqTglhThco6n+Nqt8lqbDbi98WmbMQcvg7SO9H6C4zwtpdXa4wbrRtXrCl88onIv5a18dtkIA51kogNGYipbLqJJaUsxGfVCnbLJDgsyqtrOmt6LAFxwpVfMddPR9jfzTvshvCHqb6ux68z7zD6XilB2Q/5pLpsghGGt7usgpuTqWINucQkU41j0Hkfy/DUadtLX9f2/tS8Tho770VZGAm8NReBFOolSZJ98/nR+LZyRNcQFhNb+QHTcmFJLXQDryglF92aHq+bpujEAKdZRjtEUdmB6Etusg2wguCqnAArhE6KK/hXmxBqpx3XU4tzyNSlU13MP5f/FH4H/b4cHewdD45ODvZ/yxydsDBxr7sYxHclWO1+js7z9cQvhAkWvMCYlCTrx6STRY/l6CxWq/Km5F30/p27zO665j+vq/pjgekkNmoGGC8khE7SOLO50aKvIavN77WBjPgRWUZRPN4Nq/OqwpvN43kxQyNzfz1f2tvt5pHnolQKuZ6I+hFlVgltoLZ/49C7rNsVPLbzpwqeOOL8KXjF6s4++SLxY/v9ReLngX3yKwVPmGLkeuyOsmDBroITQJ67WkU3cs8qdOq2ie61xBu5op8o9HWRv+XsumqW17lxPnoQhmhXTQ786nVRr4DgP+MBgLuAa7p/QIF+PmF1wD0U3TU7ribrZhWM1/N5uUKOXy47SevoULLNOedtjoQ8kbovQ3Tgy5aNDRar6xo2XCdtNydbO6xqkPcHIEyubtv8dWYo2GW0RaIg/0qlzf4sQi0yl5WjyOezsvlnsjEewcvByfFvntUxQrsbsYJHHLM1BbfbhFB/o6uhi3zmX7oy+TjCLKH9sjl7nei0x79206W1HW+PKaI86c8jBBIWKWCV/JOzGWLJlgvwRf2wnFxXs7zxE6REaUz8C1Pch/T/Dwl728IuKHmrdZ370p77337oS5lrslRpu0nwWuqdzCj/5Jw1XvcvB6OTDyBpTt8djH78LemU6ozv7gKST8Ck/JNOgbvVH/NJmzYdCFj5IfRam7QPERo38WN5Bq+rYlH+RBrZLnbhaGT6fnpme0GZOUExiyVmtBFZLxX3ig/8s6n2O2e5z2IKXTyuPsN2ep/XASVusLR6f4udX3UuPMSSVYIooavvj6QcsgsBC1SZrRR7wZJbM6gL2lESJI2SVuzIb97qhEWcpOQeKNA7A1raTZcgG5kcGptpSBUgH6fIYAb6Gqh+q3w2W9dgXvplB8xG4jE8RiGFCpuKQimUKQuRfTXJoH4nKllV4y15Hqk8xMXx8QElhDobH1CsGCVRN0LdXMruZE8XVGl4FyPD8apw3FMb83gIT9qciccyeESYL5dVAB7jHaRXzbwuCOvLurqq83nzoti1L27AtadTHQ3fAcJPQU58se5lnv4yu6WDa8pGfj46GOxTQTpKW4cpzI4P/sOi/If1osjXfGWIEmtVdbW+ut7pKVRWd0Us8fT+/6D7KehO6Dbc4ekI0Pxq8GNwfnTy6mAUjAfHB8GfxO7J4fmxRftZXeKN6+ojSI9Z0ewe3k47Sx7wr/pYLiCO+jKVQADZIYAx5C0doi+lQ/Qt0yFFDJxd/Dg4Pr7gZI27F+PX491zaHEwHgfDwflfjoPXp19EDJmlTI7kHjF+6W4I1TdGBRcYIRPOlDW7NYYax28Zw4PCIU7rfHFVdKIh8KQricD8SMj5u9kM7ERBmH6e6q4CNcq5q35dRiDX9deaESjCOgchWX/FlBPG28C5c7oANy07sY2qryL2G4Yp8vqN7KbjNxRe064ChumTgnciMiy2uUe2ni32mDybtsS/sGPEHi5mqTmELz63ljglBtrjGCLeKX5yAcWZgYQm18hWKdA7Lxd3jhFNZ49xIpFlYH+TWfeb7A3b7wZCbPR4/NPSmYUxDNSWBV79zIG5ViqQF/Ez0AREAN4xaFUjTN9K1f9AK5VhTKe5Pllom5zNYEKL9Xyjn932+4eFb9kOv9bQxkjGMqRMAeWky6nuZ4+Xuh+rjJmVEDEdpXel8BZ25SIZbW9PPubAusG//pjD9fsrNsbvdNrRkiHLvNgHnxBn1+VsVi476eIpgBFrkGmRWTrcU4t0F/PZlxww4XXs3wbxWfY1Ih4t/ZezavLyCrBWQGfrxQzDSV5K9SHN0uzlLl4TOT3eB2t5fDE8PnpzeP7AzlB8hk5iPFY9zne5UVE9Ox7sHYzGwf7pyUFwRJlT/D8PCYs46YkUQxp3KKf4hvPxDarrwqB9l0T3PF/uIi6aEtBzu4UwiJrBaO/w6N3B/oeTwdkXUoW+f5Aq+MI9SU0tnpyHdI9sNyR1Zu8axAOIayw/0dkS1edOzIkGK8FoUVKkPa6X6GMdI4Pn1eK21013CQaGJxwSEeun5B8FvQk0NXIebdgf06rsV/XVCxH2Vaj1izMh04ODi8E2ZMOs3w/G5wcfXh+A0jM6+GJsw6Nfc9QqwlhkmtLrgsilIMXPVTXtVBI5XzeTfFZVTd45PQq5lAhGyolHPeG2QOUJlnMhPysdIfXaOiJmHPzH+ME3lqsEOdSjawOpPb1IvopyIr9v6dAwDZOMTySKYFgFsa0delbeFL7PW1ElJPZfyEc9rAc/TYrZnfJHrq9HnaoYxxslqeJYEYEx3Rj49RXWQPidw0eSUNGZ29scK0kiic7qqlkWk5VN7n5czK9LX2SICD0bGGqqEvLz3TW8L/PZ6m5iXl+btX0+KWGywosov42dYfv9evMl0xApISwI9eB1+elJ5FCGHLKlxiUl5n0yNZJ/EjWSr5saQibETsw5wxtMk1x0Cu1ioO/Kr0KR4GVC1HBBiwT9NvqycCrT39NIYYq2/epYKtPp1xNLZVletWw+aKVD9Jsdng4PfgxejQbDvcPgTyIYn4+Ozh4uqCP4wDsWMfmnjDjxUjGdD4b7g9F+8GowHB6MqIQ7/DU6Ox3Ravoi3yyIc6VAvu88GKlTUFRQ/1NZX+EFIyLOZtRbHPwq59MTnLO2n3sCwieCSEmtxbwKfFraKdA+2e+qtVgDXNPpdUb31O6iHh2Bp3tvg2EwOj0+tminQjk9NC36LeIjX4o/gn7SbLdiH9Z7//MnQvh0Xr84y6+K5oUx4/p5s/zpKyWDU6KkiD0lSlglyuRr9UMHoozWvYoeC2K/p0XNJkaL4s4e06Jwk2HJVcx9jaFUvQgIkXxtATm/r3Yr0jTSm1ICEHUOq+VNuWh88sSK631KUD0f0XKjuw341wzarh8jU4RpsaQUoZQcfwMmi9Z3Q6O/tSACe8FAphRmgXtGW3nxvmyKzkWChC2PLFTErR7eM4d5vXtcFEwMm4SX08m0/T2Qzx2joaJE0J6BHarV12l4/P6BbDB9oZOWq/WDzKZ7H0+q1conkcA76ansSzDeHyfR0Mzb0qgGDcPWRW67fYhGqherNBF86ipUTFrvcwkztKcdiYqodk5Rob7Sar4mwLCo/bBc0Ea5rDTqvpLufHSdWRsPNkwXTzzYENKdOf0aldf2+hVdH3Ao11TS5/11UczaAz/C+PFt1akcrROyw7O+wNCwx53prvGnIttZer8O11p9Xbi+nM0/zGd1Q/9Ygk33cvhu+E6EKs3AEsLzlvcHB2eDQ4v3g2aOK32a+2I8i8hvnvSVRi1rM/IV2i0nB+Pzg8E+xZWMBsdjMjGe7D4np62Wkt3nn8ueHb1PDwD78DsRo9liULhZ7w3GBx/2j8Znv7XH1vWw2Uc+fEfhfGKXsyC8LwrMiu8v8McQ3VN38LzJnlZ+BhKdeRrSY0hOBEUl2wW/CdP/Yk5yuseoqAxtXl/eBqPK5EMCC3qrLkQVIkAXEqydPuwdf2cs2eD1upg1dyWt6377Nco+3Q9EWx2LaepnJ2RFEmdSeUL2QfmqH5Kvj51i256eXA/tNxG2rtuv1L+UpRyaXxSr6+CwnM06J0jv89lNt+BTmnLWb4wqjtrTo9ZkewUr5iZwx0a2FhobCJ5DyTspesSzkUm0qbe6Nhq++YEnpWDF92HFXgIaf71v6THD7Fe7NYA/6Ixijt+XM/Te7YNMuMuf2NJq2RM79VKdPcadxB3udJ85mc63X5bsh5Y5CR2Lu/civnkrzRfbqTnaflusJtfrZfB6lq+CXVP4pPPjKazmy3U9LRb25jHxs+Ft0a1Er1msZzq+J9fvyfKnynB0e7Ge9K8ptK1MiCStzPHaXYQ8Od2SUj3t43F2FlK5UvVw+sJO3VLXy5NOG359djbb3VeZMkQokaU6pGTpe4d0KMBHDafv+R6E8+jleEnY50hZahSmOHssnEBwNaerGqtkDnO8/ehdC+q1nj0zFv5zXtTzkuNhMOb8h3VdNtNyYvjYhsS4YAvqKEN/LEqPVCp3jfjbCzLwZXkiNF2yHhf5ZZXXT4kFiWITC5KlG6S5fkSag4UhYu/EzhPpH6tqtaxhJ7nEQvfEeqQzdPx9PQLdPr8/9idLdB2moaK6BHQX/u0Cg9PsSdGryq8Rj7ZdwrcclUofu5Mq2MU+Wi82+l1dv19wLzXE8o4yS1UsWcjrFA/wvn2nOF7ipew242W9nhTtkZ49WSJqXSyb63XtC5oMQ/7TkDaNfJRcgwVqzpikLHB6mDlouk887WXbeQrxMjzTiJB4iiV/nD6PAw28JJ8Ik+h7Vk5uaDuAvnXVas+WglhM0KdfTFcDAHMqfgL9TMVbLjHf2XPeff1EfBHZUhRFmVBS8aWy6Js/hvLlU5TJWFI4yWxWUh4/Sj/yOr/tlJaKs36KOy3J+kmCYmlT7MLnfFFgkWLzD0pqssS9dWrR8GUX/KCfCA2cB8MX8BB9yaR4dTEGfI7HL44Hw/0XgNuj4Rv4cXQwuDh9zeDZ6PTNaHAy/tc5bPeJFasoobOpqrnC4s2WWoN63oBM9K7ryxDM0ZjoJZN4M71+6IPoahoKk8CUpAsi/xddhJVRgv7JZ02gNp8CMZ5xfjsDreyVS6RQXHYLpad9jPBEmaUzpMtjicgojLghLaMrqvwkJbHH9B5KSabQnxwlIel6eO6e6LuK+LcqoyLNPn5263DGpT9pS6Y7QXNZX0hJ2ydKsl78MJGomOHHj6DJb9EDTddPIA+6d2L4P9T+wszlJvu2M19kgk5EzM7xtYWNmycxm0f+ms3jKwzeecwjeyfsyRQvUXPISvJc1Ls0ZdcPJZAbldOrwnpEg4u3D9BKki0FJk326B56Gq3MQJ64kcAOjonNJT2hUn0vv8+3Ri17AS5Jid28yxfLqprZGq2nqxWWTPK9RJKLtIb29icXEbG3Px3U3nwzLf9h1RNsh19r9YQoSikq8WDWlEVwXE3by+lFfnXt7Qap+wnfURB9iYG5jPFHQlFs+39cEmXb41fpEY1jvJMfUjFozNN2a4XF6SGVFJnNq64QTzN25uB1GtnTjzGgTgMsyz1PqC2h7gbxQElcDPyNtQw1OTxhe+ls41HNN1jyKMxkKtCkdAFv5+vFophRah6kV/PExK/m6uG9/BlbCh65fv/oxK+2368uckuILKKYsvO6yGF1IqrBUMTqwm/qao3HYHunVN+iouzw044jVFKQS6hBekf3sjZsOsu3vT05kwmmyf5N7u24rr/ebA3ukvTEpREHDYdCvVYf5uVs9oGoMdyDDYxXPYZvuDJo8Geutj4AI9nS66xc3ZSdCsYC+RzSKg21vTHtbvhsEuZPI5NADQHTZ0XmnvR9Mv2xV6WfQqTH70w/um8ywfU3z6p6ec21QE83hb8k/TQ1iM+kzffzBdEvtp8ncyxNFxl+gw1je/5aU/+EKpSS0uCO88VlVS+6FxmIHG9ArHQSAOFxAOU0CYF7qScI/NOfLqvPdy9Pu54fqXgvMynTyATMJwLMnLuXTDYE630zdQ2jOJHocjoEBnUY7M3ycm5VX1toxM91wvdB436UYAYgUn1P8sVVDtoABwN0odbiMN38cUUMbY+/Js3G76gHd86WpaYotlew4uPQqsEn6warra7nvmKFCjDdfouTnt50pvymnF0W9cpGJfnL/0tOkCUeYUr0i9x3V1XXZTVd1ESCy3WDmmCzC1rHbrmYrptVffuCryLCbjA69wvzpGRBArP6dYT5XQ+b71CGMqu92g1jut69hTIgurNYmUT70WbKoG8+X1nP4i8nTEKFwp4fXfxotLyefwjv/h8VY29fslmr2cV1lq8m18F3IsvU95vDk5N+qPiqls4w90B8/6TFJ9qmI8mHqYd99yLK+vdwDHJzc7uq16triixjurxAzreZOD5eXp+enp+NjkCs/HKvld/eQ4Taztseo5SYPIlSqXSUerWeXOeLvHMXFSspIbVAiv8+1AKVMJKYIflbJdff/+f/ByfpHQ64hgEA";
+    const CUBE_B64 = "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";
+
+    const PALETTES = {
+      op: ["#10b981", "#f59e0b", "#0284c7", "#ea580c", "#d946ef", "#38bdf8", "#64748b"],
+      rec: ["#10b981", "#0ea5e9", "#ef4444", "#14b8a6", "#dc2626", "#22c55e", "#64748b"],
+      cg: ["#475569", "#d97706", "#0ea5e9", "#8b5cf6", "#64748b"],
+      crit: ["#64748b", "#e11d48"]
+    };
+    const SHORT_OP = ["Active", "Intermittent / Idled", "Inactive / Past Prod.", "Abandoned", "Abandoned & Sealed", "Legacy / Prospect", "Unknown"];
+    const SHORT_REC = ["Completed / Restored", "Ongoing / In Progress", "Not Started", "Bond Released / TOJ", "AML Problem (Hazard)", "AML Restored", "Unknown"];
+    const SHORT_CG = ["Coal", "Metal", "Aggregate / S&G", "Non-Metal / Ind.", "Unknown"];
+
+    // App State
+    let DATA = null;
+    let CUBE = null;
+    const state = {
+      region: "all",       // all | conus | ak | hi | app | west
+      viewMode: "clusters",// clusters | density | states
+      colorBy: "op",       // op | rec | cg | crit
+      stateFilter: "",
+      search: "",
+      critOnly: false,
+      opMask: new Set([0,1,2,3,4,5,6]),
+      recMask: new Set([0,1,2,3,4,5,6]),
+      cgMask: new Set([0,1,2,3,4]),
+      layers: { clusters: true, sites: true, states: true, labels: true, grid: true },
+      opacity: { clusters: 0.88, sites: 0.95, states: 0.85 },
+      explorerOpen: true,
+      explorerTab: "charts",
+      filtersOpen: true,
+      selectedSiteId: null,
+      sortCol: "emp",
+      sortDir: -1,
+      // Camera for non-inset (free pan/zoom) & zoom multiplier
+      cam: { cx: -96.5, cy: 38.5, zoom: 1.0 },
+      insetZoom: 1.0,
+      insetPanX: 0,
+      insetPanY: 0,
+      hover: null,
+      legendCollapsed: false
+    };
+
+    // Computed Aggregates
+    let agg = {
+      total: 0,
+      op: new Int32Array(7),
+      rec: new Int32Array(7),
+      cg: new Int32Array(5),
+      crit: new Int32Array(2),
+      states: new Int32Array(60),
+      cellTotal: null,
+      cellCat: null,
+      maxCell: 1,
+      maxState: 1,
+      filteredSites: []
+    };
+
+    const canvas = document.getElementById("map-canvas");
+    const ctx = canvas.getContext("2d");
+    const tooltipEl = document.getElementById("map-tooltip");
+
+    async function gunzipB64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const ds = new DecompressionStream("gzip");
+      const w = ds.writable.getWriter();
+      w.write(bytes);
+      w.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(ab);
+    }
+
+    function parseCube(u8) {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+      const n = dv.getUint32(0, true);
+      let off = 4;
+      const ci = new Uint16Array(n);
+      let acc = 0;
+      for (let i = 0; i < n; i++) { acc += dv.getUint16(off, true); off += 2; ci[i] = acc; }
+      const si = u8.slice(off, off + n); off += n;
+      const bits = new Uint16Array(n);
+      for (let i = 0; i < n; i++) { bits[i] = dv.getUint16(off, true); off += 2; }
+      const cnt = new Uint16Array(n);
+      for (let i = 0; i < n; i++) { cnt[i] = dv.getUint16(off, true); off += 2; }
+      return { n, ci, si, bits, cnt };
+    }
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString("en-US");
+    }
+    function fmtCompact(n) {
+      if (n >= 100000) return (n / 1000).toFixed(0) + "k";
+      if (n >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+      if (n >= 1000) return (n / 1000).toFixed(1) + "k";
+      return String(n);
+    }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    // Theme helpers for Canvas (reads live semantic CSS vars, zero hardcoded :root)
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const read = (v, fb) => (cs.getPropertyValue(v) || "").trim() || fb;
+      const isLight = document.documentElement.classList.contains("light");
+      return {
+        isLight,
+        ocean: read("--content", isLight ? "#eef2f7" : "#0b1220"),
+        land: read("--card", isLight ? "#ffffff" : "#162032"),
+        border: read("--border", isLight ? "#cbd5e1" : "#334155"),
+        fg: read("--foreground", isLight ? "#0f172a" : "#f1f5f9"),
+        muted: read("--muted-foreground", isLight ? "#475569" : "#94a3b8"),
+        primary: read("--primary", "#2563eb"),
+        grid: isLight ? "rgba(100,116,139,0.14)" : "rgba(148,163,184,0.12)",
+        insetBg: isLight ? "rgba(241,245,249,0.85)" : "rgba(15,23,42,0.82)"
+      };
+    }
+
+    // Coordinate projection: supports crisp Albers-style Inset layout for "All US" + free pan/zoom Mercator-ish for regional/zoomed views
+    function getProjection(w, h) {
+      if (state.region === "all") {
+        // Fit CONUS nicely in main frame, inset AK bottom-left, HI bottom-center-left, PR bottom-right
+        const pad = 20;
+        const mainW = w - pad * 2;
+        const mainH = h - 54;
+        const scale = Math.min(mainW / 66, mainH / 35) * state.insetZoom;
+        const cx = w * 0.56 + state.insetPanX;
+        const cy = h * 0.42 + state.insetPanY;
+
+        const bottomMargin = 34;
+        const akBox = { x: 12, y: h - bottomMargin - 102, w: Math.min(176, w * 0.21), h: 102 };
+        const hiBox = { x: akBox.x + akBox.w + 8, y: h - bottomMargin - 66, w: Math.min(104, w * 0.13), h: 66 };
+        const prBox = { x: hiBox.x + hiBox.w + 8, y: h - bottomMargin - 50, w: Math.min(72, w * 0.09), h: 50 };
+
+        return {
+          mode: "inset",
+          akBox, hiBox, prBox,
+          project(lon, lat, stCode) {
+            if (stCode === "AK" || lat > 51) {
+              const x = akBox.x + ((lon - (-179)) / ( -129 - (-179) )) * akBox.w;
+              const y = akBox.y + ((71.5 - lat) / (71.5 - 51.5)) * akBox.h;
+              return [x, y];
+            }
+            if (stCode === "HI" || (lon < -150 && lat < 26)) {
+              const x = hiBox.x + ((lon - (-161)) / (-154.2 - (-161))) * hiBox.w;
+              const y = hiBox.y + ((22.6 - lat) / (22.6 - 18.6)) * hiBox.h;
+              return [x, y];
+            }
+            if (stCode === "PR" || (lon > -68.5 && lat < 20.5)) {
+              const x = prBox.x + ((lon - (-67.6)) / (-65.2 - (-67.6))) * prBox.w;
+              const y = prBox.y + ((18.7 - lat) / (18.7 - 17.7)) * prBox.h;
+              return [x, y];
+            }
+            const cosLat = Math.cos(38.5 * Math.PI / 180);
+            const x = cx + (lon - (-96.2)) * scale * cosLat;
+            const y = cy - (lat - 38.5) * scale;
+            return [x, y];
+          }
+        };
+      }
+
+      // Continuous regional projection
+      const baseScale = Math.min(w / 56, h / 32) * state.cam.zoom;
+      const cosLat = Math.cos(state.cam.cy * Math.PI / 180);
+      return {
+        mode: "geo",
+        scale: baseScale,
+        cosLat,
+        project(lon, lat) {
+          const x = w / 2 + (lon - state.cam.cx) * baseScale * cosLat;
+          const y = h / 2 - (lat - state.cam.cy) * baseScale;
+          return [x, y];
+        }
+      };
+    }
+
+    function setRegion(r) {
+      state.region = r;
+      state.insetZoom = 1.0;
+      state.insetPanX = 0;
+      state.insetPanY = 0;
+      if (r === "conus") state.cam = { cx: -96.5, cy: 38.8, zoom: 1.05 };
+      else if (r === "ak") state.cam = { cx: -153.0, cy: 63.5, zoom: 1.45 };
+      else if (r === "hi") state.cam = { cx: -157.5, cy: 20.6, zoom: 6.2 };
+      else if (r === "app") state.cam = { cx: -80.8, cy: 38.5, zoom: 3.6 };
+      else if (r === "west") state.cam = { cx: -114.5, cy: 39.8, zoom: 2.05 };
+      updateRegionButtons();
+      drawMap();
+    }
+
+    // Core Aggregation across ALL 596,615 mines (<1ms!)
+    function recompute() {
+      const nCells = DATA.cells.length;
+      if (!agg.cellTotal || agg.cellTotal.length !== nCells) {
+        agg.cellTotal = new Int32Array(nCells);
+        agg.cellCat = new Int32Array(nCells * 7);
+      } else {
+        agg.cellTotal.fill(0);
+        agg.cellCat.fill(0);
+      }
+      agg.total = 0;
+      agg.op.fill(0);
+      agg.rec.fill(0);
+      agg.cg.fill(0);
+      agg.crit.fill(0);
+      agg.states.fill(0);
+
+      const stIdx = state.stateFilter === "" ? -1 : DATA.st.findIndex(s => s[0] === state.stateFilter);
+      const { n, ci, si, bits, cnt } = CUBE;
+      const colorBy = state.colorBy;
+      const opMask = state.opMask;
+      const recMask = state.recMask;
+      const cgMask = state.cgMask;
+      const critOnly = state.critOnly;
+
+      for (let i = 0; i < n; i++) {
+        const s = si[i];
+        if (stIdx !== -1 && s !== stIdx) continue;
+        const b = bits[i];
+        const op = b & 7;
+        const rec = (b >> 3) & 7;
+        const cg = (b >> 6) & 7;
+        const cr = (b >> 9) & 1;
+
+        if (critOnly && !cr) continue;
+        if (!opMask.has(op) || !recMask.has(rec) || !cgMask.has(cg)) continue;
+
+        const c = cnt[i];
+        agg.total += c;
+        agg.op[op] += c;
+        agg.rec[rec] += c;
+        agg.cg[cg] += c;
+        agg.crit[cr] += c;
+        agg.states[s] += c;
+
+        const cell = ci[i];
+        agg.cellTotal[cell] += c;
+        const cat = colorBy === "op" ? op : colorBy === "rec" ? rec : colorBy === "cg" ? cg : cr;
+        agg.cellCat[cell * 7 + cat] += c;
+      }
+
+      let maxC = 1;
+      for (let i = 0; i < nCells; i++) if (agg.cellTotal[i] > maxC) maxC = agg.cellTotal[i];
+      agg.maxCell = maxC;
+
+      let maxS = 1;
+      for (let i = 0; i < DATA.st.length; i++) if (agg.states[i] > maxS) maxS = agg.states[i];
+      agg.maxState = maxS;
+
+      // Filter featured sites
+      const q = state.search.trim().toLowerCase();
+      agg.filteredSites = DATA.sites.filter(s => {
+        if (state.stateFilter && s[2] !== state.stateFilter) return false;
+        if (state.critOnly && !s[10]) return false;
+        if (!opMask.has(s[6]) || !recMask.has(s[7]) || !cgMask.has(s[8])) return false;
+        if (q) {
+          const hay = (s[1] + " " + s[2] + " " + s[3] + " " + s[9] + " " + s[11] + " " + s[13] + " " + s[14] + " " + s[15]).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      sortSites();
+      renderSidebarCounts();
+      renderKPIs();
+      renderCharts();
+      renderTable();
+      renderLegend();
+      drawMap();
+    }
+
+    function sortSites() {
+      const idxMap = { n: 1, st: 2, op: 6, rc: 7, pc: 9, optr: 13, emp: 19 };
+      const idx = idxMap[state.sortCol] ?? 19;
+      const dir = state.sortDir;
+      agg.filteredSites.sort((a, b) => {
+        const va = a[idx], vb = b[idx];
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+        return String(va).localeCompare(String(vb)) * dir;
+      });
+    }
+
+    // Spatial hit-test targets updated on each draw
+    let drawnClusters = [];
+    let drawnSites = [];
+    let drawnStateBoxes = [];
+
+    function drawMap() {
+      if (!DATA || !CUBE) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(200, Math.floor(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const theme = getThemeColors();
+      const proj = getProjection(w, h);
+
+      // Background
+      ctx.fillStyle = theme.ocean;
+      ctx.fillRect(0, 0, w, h);
+
+      // Graticule
+      if (state.layers.grid) {
+        ctx.strokeStyle = theme.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let lon = -170; lon <= -60; lon += 10) {
+          if (proj.mode === "inset" && lon < -125) continue;
+          const [x1, y1] = proj.project(lon, 24, "CO");
+          const [x2, y2] = proj.project(lon, 50, "CO");
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        }
+        for (let lat = 25; lat <= 50; lat += 5) {
+          const [x1, y1] = proj.project(-125, lat, "CO");
+          const [x2, y2] = proj.project(-65, lat, "CO");
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        }
+        ctx.stroke();
+      }
+
+      // Draw Inset Frames in All US mode
+      if (proj.mode === "inset") {
+        const boxes = [
+          { b: proj.akBox, lbl: "Alaska" },
+          { b: proj.hiBox, lbl: "Hawaii" },
+          { b: proj.prBox, lbl: "PR" }
+        ];
+        for (const { b, lbl } of boxes) {
+          ctx.fillStyle = theme.insetBg;
+          ctx.strokeStyle = theme.border;
+          ctx.lineWidth = 1;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = theme.muted;
+          ctx.font = "600 10px system-ui, sans-serif";
+          ctx.fillText(lbl, b.x + 5, b.y + 12);
+        }
+      }
+
+      // Draw State Polygons
+      drawnStateBoxes = [];
+      const pal = PALETTES[state.colorBy];
+      const stCount = DATA.st.length;
+      for (let i = 0; i < stCount; i++) {
+        const [code, name, cxLon, cyLat] = DATA.st[i];
+        const rings = DATA.poly[code];
+        if (!rings) continue;
+
+        let fillStyle = theme.land;
+        const sc = agg.states[i] || 0;
+        if (state.viewMode === "states" && sc > 0) {
+          const t = Math.pow(sc / agg.maxState, 0.42);
+          const alpha = 0.16 + t * 0.74;
+          fillStyle = state.colorBy === "crit"
+            ? `rgba(225, 29, 72, ${alpha.toFixed(2)})`
+            : `rgba(37, 99, 235, ${alpha.toFixed(2)})`;
+        } else if (state.stateFilter === code) {
+          fillStyle = theme.isLight ? "rgba(37,99,235,0.14)" : "rgba(59,130,246,0.22)";
+        }
+
+        ctx.save();
+        ctx.globalAlpha = state.layers.states ? state.opacity.states : 0.25;
+        ctx.fillStyle = fillStyle;
+        ctx.strokeStyle = state.stateFilter === code ? theme.primary : theme.border;
+        ctx.lineWidth = state.stateFilter === code ? 2 : 0.9;
+
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        ctx.beginPath();
+        for (const ring of rings) {
+          for (let k = 0; k < ring.length; k++) {
+            const [px, py] = proj.project(ring[k][0], ring[k][1], code);
+            if (px < minX) minX = px; if (px > maxX) maxX = px;
+            if (py < minY) minY = py; if (py > maxY) maxY = py;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        }
+        ctx.fill();
+        if (state.layers.states || state.stateFilter === code) ctx.stroke();
+        ctx.restore();
+
+        const [lx, ly] = proj.project(cxLon, cyLat, code);
+        drawnStateBoxes.push({ i, code, name, count: sc, lx, ly, minX, maxX, minY, maxY });
+      }
+
+      // Draw State Labels
+      if (state.layers.labels) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "600 10px system-ui, sans-serif";
+        for (const sb of drawnStateBoxes) {
+          if (sb.maxX - sb.minX < 18 || sb.maxY - sb.minY < 14) continue;
+          ctx.fillStyle = theme.muted;
+          if (state.viewMode === "states" && sb.count > 0) {
+            ctx.fillStyle = theme.fg;
+            ctx.fillText(sb.code, sb.lx, sb.ly - 5);
+            ctx.font = "500 9px system-ui, sans-serif";
+            ctx.fillText(fmtCompact(sb.count), sb.lx, sb.ly + 6);
+            ctx.font = "600 10px system-ui, sans-serif";
+          } else {
+            ctx.fillText(sb.code, sb.lx, sb.ly);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw Aggregated Mine Clusters or Density Grid
+      drawnClusters = [];
+      if (state.layers.clusters && state.viewMode !== "states") {
+        const nCells = DATA.cells.length;
+        ctx.save();
+        ctx.globalAlpha = state.opacity.clusters;
+
+        for (let i = 0; i < nCells; i++) {
+          const total = agg.cellTotal[i];
+          if (total <= 0) continue;
+          const [lat, lon] = DATA.cells[i];
+          const stHint = lat > 51 ? "AK" : (lon < -150 && lat < 26 ? "HI" : (lon > -68.5 && lat < 20.5 ? "PR" : "CO"));
+          const [px, py] = proj.project(lon, lat, stHint);
+          if (px < -30 || px > w + 30 || py < -30 || py > h + 30) continue;
+
+          // Dominant category in cell
+          const numCats = pal.length;
+          let dom = 0, domVal = -1;
+          for (let k = 0; k < numCats; k++) {
+            const v = agg.cellCat[i * 7 + k];
+            if (v > domVal) { domVal = v; dom = k; }
+          }
+          const col = pal[dom] || "#64748b";
+
+          if (state.viewMode === "density") {
+            const r = Math.max(8, Math.min(26, 7 + Math.log10(total + 1) * 5.2));
+            const grad = ctx.createRadialGradient(px, py, 1, px, py, r * 1.45);
+            grad.addColorStop(0, col);
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(px, py, r * 1.45, 0, Math.PI * 2);
+            ctx.fill();
+            drawnClusters.push({ i, px, py, r, total, dom, lat, lon, col });
+          } else {
+            const isInset = proj.mode === "inset" && stHint !== "CO";
+            const maxR = isInset ? 9.5 : 14.5;
+            const r = Math.max(isInset ? 3.5 : 4.5, Math.min(maxR, (isInset ? 2.5 : 3.2) + Math.log10(total + 1) * (isInset ? 1.8 : 2.55)));
+            ctx.fillStyle = col;
+            ctx.strokeStyle = theme.isLight ? "rgba(255,255,255,0.92)" : "rgba(15,23,42,0.92)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            if (r >= 9.2) {
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "700 9px system-ui, sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(fmtCompact(total), px, py + 0.5);
+            }
+            drawnClusters.push({ i, px, py, r, total, dom, lat, lon, col });
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw Individual Featured Sites (Clickable Diamonds)
+      drawnSites = [];
+      if (state.layers.sites) {
+        ctx.save();
+        ctx.globalAlpha = state.opacity.sites;
+        for (const s of agg.filteredSites) {
+          const [px, py] = proj.project(s[5], s[4], s[2]);
+          if (px < -15 || px > w + 15 || py < -15 || py > h + 15) continue;
+          const cat = state.colorBy === "op" ? s[6] : state.colorBy === "rec" ? s[7] : state.colorBy === "cg" ? s[8] : s[10];
+          const col = pal[cat] || "#0284c7";
+          const isSel = s[0] === state.selectedSiteId;
+          const rad = isSel ? 7.5 : (s[10] ? 5.2 : 4.3);
+
+          ctx.fillStyle = col;
+          ctx.strokeStyle = isSel ? "#facc15" : (theme.isLight ? "#0f172a" : "#f8fafc");
+          ctx.lineWidth = isSel ? 2.5 : 1.1;
+
+          ctx.beginPath();
+          ctx.moveTo(px, py - rad);
+          ctx.lineTo(px + rad, py);
+          ctx.lineTo(px, py + rad);
+          ctx.lineTo(px - rad, py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          drawnSites.push({ s, px, py, r: rad + 3 });
+        }
+        ctx.restore();
+      }
+    }
+
+    // UI Rendering Functions
+    function updateRegionButtons() {
+      document.querySelectorAll(".region-btn").forEach(btn => {
+        const active = btn.dataset.region === state.region;
+        btn.className = "region-btn px-2 py-1 rounded text-xs font-medium cursor-pointer " +
+          (active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--foreground)] hover:bg-[var(--secondary)]");
+      });
+    }
+    function updateViewButtons() {
+      document.querySelectorAll(".view-btn").forEach(btn => {
+        const active = btn.dataset.view === state.viewMode;
+        btn.className = "view-btn px-2 py-1 rounded text-xs font-medium cursor-pointer " +
+          (active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--foreground)] hover:bg-[var(--secondary)]");
+      });
+    }
+    function updateTabButtons() {
+      document.querySelectorAll(".exp-tab").forEach(btn => {
+        const active = btn.dataset.tab === state.explorerTab;
+        btn.className = "exp-tab px-2.5 py-1 rounded text-xs font-medium cursor-pointer " +
+          (active ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--foreground)] hover:bg-[var(--secondary)]");
+      });
+      document.getElementById("tab-charts").classList.toggle("hidden", state.explorerTab !== "charts");
+      document.getElementById("tab-table").classList.toggle("hidden", state.explorerTab !== "table");
+    }
+
+    function buildFilterLists() {
+      const makeList = (id, labels, mask, colors, group) => {
+        const el = document.getElementById(id);
+        el.innerHTML = labels.map((lbl, idx) => `
+          <label class="flex items-center justify-between gap-1.5 py-0.5 cursor-pointer hover:opacity-90">
+            <span class="flex items-center gap-1.5 min-w-0">
+              <input type="checkbox" data-group="${group}" data-idx="${idx}" ${mask.has(idx) ? "checked" : ""} class="facet-cb accent-[var(--primary)] shrink-0 cursor-pointer" />
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[idx]}"></span>
+              <span class="truncate text-xs text-[var(--foreground)]" title="${esc(lbl)}">${esc(lbl)}</span>
+            </span>
+            <span id="cnt-${group}-${idx}" class="font-mono tabular-nums text-xs text-[var(--muted-foreground)] shrink-0">0</span>
+          </label>
+        `).join("");
+      };
+      makeList("op-list", SHORT_OP, state.opMask, PALETTES.op, "op");
+      makeList("rec-list", SHORT_REC, state.recMask, PALETTES.rec, "rec");
+      makeList("cg-list", SHORT_CG, state.cgMask, PALETTES.cg, "cg");
+
+      // Populate State dropdown
+      const sel = document.getElementById("state-select");
+      const sortedStates = DATA.st.map((s, i) => ({ code: s[0], name: s[1], i })).filter(s => s.code !== "OT")
+        .sort((a, b) => a.name.localeCompare(b.name));
+      sel.innerHTML = `<option value="">All States &amp; Territories (${fmtNum(DATA.meta.total)})</option>` +
+        sortedStates.map(s => `<option value="${s.code}">${esc(s.name)} (${s.code})</option>`).join("");
+    }
+
+    function renderSidebarCounts() {
+      document.getElementById("match-headline").textContent = `Showing ${fmtNum(agg.total)} of ${fmtNum(DATA.meta.total)}`;
+      document.getElementById("crit-count-badge").textContent = fmtNum(agg.crit[1]);
+      for (let i = 0; i < 7; i++) {
+        const e1 = document.getElementById(`cnt-op-${i}`); if (e1) e1.textContent = fmtNum(agg.op[i]);
+        const e2 = document.getElementById(`cnt-rec-${i}`); if (e2) e2.textContent = fmtNum(agg.rec[i]);
+      }
+      for (let i = 0; i < 5; i++) {
+        const e3 = document.getElementById(`cnt-cg-${i}`); if (e3) e3.textContent = fmtNum(agg.cg[i]);
+      }
+      document.querySelectorAll(".facet-cb").forEach(cb => {
+        const g = cb.dataset.group, idx = Number(cb.dataset.idx);
+        const set = g === "op" ? state.opMask : g === "rec" ? state.recMask : state.cgMask;
+        cb.checked = set.has(idx);
+      });
+    }
+
+    function renderKPIs() {
+      const kpis = [
+        { lbl: "Filtered Mines", val: agg.total, col: "text-[var(--foreground)]" },
+        { lbl: "Active", val: agg.op[0], col: "text-emerald-500" },
+        { lbl: "Abandoned / Sealed", val: agg.op[3] + agg.op[4], col: "text-orange-500" },
+        { lbl: "AML Hazard", val: agg.rec[4], col: "text-red-500" },
+        { lbl: "Restored / Bond Rel.", val: agg.rec[0] + agg.rec[3] + agg.rec[5], col: "text-teal-500" },
+        { lbl: "Critical Minerals", val: agg.crit[1], col: "text-rose-500" }
+      ];
+      document.getElementById("kpi-strip").innerHTML = kpis.map(k => `
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-[var(--muted-foreground)]">${k.lbl}:</span>
+          <span class="font-semibold ${k.col}">${fmtNum(k.val)}</span>
+        </div>
+      `).join("");
+      document.getElementById("table-count").textContent = fmtNum(agg.filteredSites.length);
+    }
+
+    function renderBarList(elId, items, onClickKey) {
+      const max = Math.max(1, ...items.map(x => x.val));
+      document.getElementById(elId).innerHTML = items.map(it => {
+        const pct = Math.max(it.val > 0 ? 2 : 0, Math.round((it.val / max) * 100));
+        return `
+          <button data-chart="${onClickKey}" data-key="${esc(it.key)}" class="chart-bar w-full text-left group cursor-pointer block">
+            <div class="flex items-center justify-between gap-2 text-xs mb-0.5">
+              <span class="truncate text-[var(--foreground)] group-hover:text-[var(--link)]">${esc(it.lbl)}</span>
+              <span class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${fmtNum(it.val)}</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-150" style="width:${pct}%;background:${it.col}"></div>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderCharts() {
+      renderBarList("chart-op", SHORT_OP.map((lbl, i) => ({ key: i, lbl, val: agg.op[i], col: PALETTES.op[i] })), "op");
+      renderBarList("chart-rec", SHORT_REC.map((lbl, i) => ({ key: i, lbl, val: agg.rec[i], col: PALETTES.rec[i] })), "rec");
+      renderBarList("chart-cg", SHORT_CG.map((lbl, i) => ({ key: i, lbl, val: agg.cg[i], col: PALETTES.cg[i] })), "cg");
+
+      const topSt = DATA.st.map((s, i) => ({ key: s[0], lbl: `${s[1]} (${s[0]})`, val: agg.states[i], col: "var(--primary)" }))
+        .filter(x => x.val > 0)
+        .sort((a, b) => b.val - a.val)
+        .slice(0, 8);
+      renderBarList("chart-states", topSt, "st");
+    }
+
+    function renderTable() {
+      const tb = document.getElementById("sites-tbody");
+      if (agg.filteredSites.length === 0) {
+        tb.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-[var(--muted-foreground)]">No featured sites match the current filters/search.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = agg.filteredSites.slice(0, 150).map(s => {
+        const sel = s[0] === state.selectedSiteId;
+        return `
+          <tr data-site="${esc(s[0])}" class="site-row cursor-pointer hover:bg-[var(--secondary)] ${sel ? "bg-[var(--secondary)]" : ""}">
+            <td class="py-1.5 px-2.5 font-medium text-[var(--foreground)] max-w-[200px] truncate" title="${esc(s[1])}">${esc(s[1])}</td>
+            <td class="py-1.5 px-2 text-[var(--muted-foreground)] whitespace-nowrap">${esc(s[2])}${s[3] ? " · " + esc(s[3]) : ""}</td>
+            <td class="py-1.5 px-2 whitespace-nowrap"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${PALETTES.op[s[6]]}"></span>${esc(SHORT_OP[s[6]])}</td>
+            <td class="py-1.5 px-2 whitespace-nowrap"><span class="inline-block w-2 h-2 rounded-full mr-1" style="background:${PALETTES.rec[s[7]]}"></span>${esc(SHORT_REC[s[7]])}</td>
+            <td class="py-1.5 px-2 whitespace-nowrap">${esc(s[9])}${s[10] ? ' <span class="px-1 py-0.5 rounded bg-rose-500/20 text-rose-400 font-semibold">CM</span>' : ""}</td>
+            <td class="py-1.5 px-2 text-[var(--muted-foreground)] max-w-[160px] truncate" title="${esc(s[13])}">${esc(s[13] || "—")}</td>
+            <td class="py-1.5 px-2 text-right font-mono tabular-nums">${s[19] != null ? fmtNum(s[19]) : "—"}</td>
+            <td class="py-1.5 px-2 text-[var(--muted-foreground)] uppercase">${esc(s[23])}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderLegend() {
+      const titles = { op: "Operational Status", rec: "Reclamation & AML", cg: "Commodity Group", crit: "Critical Minerals (2025)" };
+      const labels = { op: SHORT_OP, rec: SHORT_REC, cg: SHORT_CG, crit: ["Non-Critical", "USGS 2025 Critical Mineral"] }[state.colorBy];
+      const cols = PALETTES[state.colorBy];
+      document.getElementById("legend-title").textContent = titles[state.colorBy];
+      const body = document.getElementById("legend-body");
+      body.classList.toggle("hidden", state.legendCollapsed);
+      document.getElementById("legend-toggle").textContent = state.legendCollapsed ? "Show" : "Hide";
+      body.innerHTML = labels.map((l, i) => `
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cols[i]}"></span>
+          <span class="truncate text-[var(--foreground)]">${esc(l)}</span>
+        </div>
+      `).join("") + `
+        <div class="pt-1.5 mt-1.5 border-t border-[var(--card-border)] space-y-1 text-[var(--muted-foreground)]">
+          <div class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full border border-[var(--foreground)]"></span> Circle: 596k Mine Cluster</div>
+          <div class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rotate-45 border border-[var(--foreground)]"></span> Diamond: Inspectable Site</div>
+        </div>
+      `;
+    }
+
+    function openSiteDetail(site) {
+      state.selectedSiteId = site[0];
+      const drawer = document.getElementById("detail-drawer");
+      drawer.classList.remove("hidden");
+      document.getElementById("det-title").textContent = site[1];
+      document.getElementById("det-sub").textContent = `${site[3] ? site[3] + ", " : ""}${site[2]} · ${site[0]}`;
+
+      const provPairs = (site[25] || "").split(";").filter(Boolean).map(p => {
+        const [k, v] = p.split("=");
+        return `<tr class="border-t border-[var(--border)]"><td class="py-1 pr-2 font-medium text-[var(--foreground)]">${esc(k)}</td><td class="py-1 font-mono text-[var(--muted-foreground)] break-all">${esc(v)}</td></tr>`;
+      }).join("");
+
+      const sourcesBadges = (site[23] || "").split(",").filter(Boolean).map(src =>
+        `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono uppercase text-xs">${esc(src)}</span>`
+      ).join(" ");
+
+      const cmBadges = site[11] ? site[11].split(",").map(m =>
+        `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-medium text-xs">${esc(m)}</span>`
+      ).join(" ") : "";
+
+      document.getElementById("det-body").innerHTML = `
+        <div class="flex flex-wrap gap-1.5">
+          <span class="px-2 py-0.5 rounded-full text-white font-medium text-xs" style="background:${PALETTES.op[site[6]]}">${esc(DATA.op[site[6]])}</span>
+          <span class="px-2 py-0.5 rounded-full text-white font-medium text-xs" style="background:${PALETTES.rec[site[7]]}">${esc(SHORT_REC[site[7]])}</span>
+          ${site[10] ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white font-medium text-xs">USGS 2025 Critical Mineral</span>' : ""}
+          ${site[16] ? `<span class="px-2 py-0.5 rounded-full bg-red-600 text-white font-semibold text-xs">e-AMLIS ${esc(site[16])}</span>` : ""}
+        </div>
+
+        <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5 grid grid-cols-2 gap-2 text-xs">
+          <div><div class="text-[var(--muted-foreground)]">Commodity</div><div class="font-medium">${esc(site[9])}</div></div>
+          <div><div class="text-[var(--muted-foreground)]">Group / Type</div><div class="font-medium">${esc(DATA.cg[site[8]])} · ${esc(DATA.mt[site[12]])}</div></div>
+          <div><div class="text-[var(--muted-foreground)]">Operator</div><div class="font-medium">${esc(site[13] || "Not reported")}</div></div>
+          <div><div class="text-[var(--muted-foreground)]">Coordinates</div><div class="font-mono">${site[4].toFixed(3)}, ${site[5].toFixed(3)}</div></div>
+          <div><div class="text-[var(--muted-foreground)]">Location Quality</div><div class="font-medium">${esc(site[18] || "exact")}</div></div>
+          <div><div class="text-[var(--muted-foreground)]">Last Active / Year</div><div class="font-mono">${site[21] || "—"}</div></div>
+          ${site[19] != null ? `<div><div class="text-[var(--muted-foreground)]">Avg. Employees</div><div class="font-mono font-semibold">${fmtNum(site[19])}</div></div>` : ""}
+          ${site[20] != null ? `<div><div class="text-[var(--muted-foreground)]">Annual Coal Tons</div><div class="font-mono font-semibold">${fmtNum(site[20])}</div></div>` : ""}
+          ${site[22] != null ? `<div><div class="text-[var(--muted-foreground)]">Footprint Acres</div><div class="font-mono font-semibold">${fmtNum(site[22])} ac</div></div>` : ""}
+          ${site[17] ? `<div class="col-span-2"><div class="text-[var(--muted-foreground)]">Reclamation Bond Status</div><div class="font-medium">${esc(site[17])}</div></div>` : ""}
+        </div>
+
+        ${cmBadges ? `<div><div class="font-semibold text-xs mb-1">Critical Minerals Present</div><div class="flex flex-wrap gap-1">${cmBadges}</div></div>` : ""}
+
+        <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5 space-y-1.5">
+          <div class="font-semibold text-xs">Identifiers &amp; Original Source Records</div>
+          <div class="flex flex-wrap gap-1">${sourcesBadges}</div>
+          ${site[14] ? `<div class="flex items-center justify-between pt-1"><span>MSHA ID: <code class="font-mono font-semibold">${esc(site[14])}</code></span><button id="copy-msha-btn" data-val="${esc(site[14])}" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer text-xs">Copy ID</button></div>` : ""}
+          ${site[15] ? `<div>USGS MRDS ID: <code class="font-mono font-semibold">${esc(site[15])}</code></div>` : ""}
+          ${site[24] ? `<div class="pt-1"><a href="${esc(site[24])}" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline break-all">Open Official Federal Record &rarr;</a></div>` : ""}
+        </div>
+
+        <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-2.5">
+          <div class="font-semibold text-xs mb-1.5">Per-Attribute Field Provenance</div>
+          <table class="w-full text-left text-xs"><tbody>${provPairs || '<tr><td class="text-[var(--muted-foreground)]">Source lineage preserved in harmonized parquet.</td></tr>'}</tbody></table>
+        </div>
+      `;
+
+      const cp = document.getElementById("copy-msha-btn");
+      if (cp) cp.addEventListener("click", () => {
+        navigator.clipboard?.writeText(cp.dataset.val);
+        cp.textContent = "Copied!";
+        setTimeout(() => { cp.textContent = "Copy ID"; }, 1400);
+      });
+
+      renderTable();
+      drawMap();
+    }
+
+    function renderInfoModal() {
+      const m = DATA.meta;
+      document.getElementById("modal-subtitle").textContent =
+        `Build ${m.built} · ${fmtNum(m.total)} unified mines (${fmtNum(m.exact)} exact, ${fmtNum(m.fallback)} county fallback, ${fmtNum(m.quarantined)} quarantined) · ${fmtNum(m.footprints)} polygon footprints`;
+
+      const srcRows = m.sources.map(s => `
+        <tr class="border-t border-[var(--border)]">
+          <td class="py-1.5 pr-3 font-medium text-[var(--foreground)]">${esc(s[0])}</td>
+          <td class="py-1.5 px-2 text-right font-mono tabular-nums">${fmtNum(s[1])}</td>
+          <td class="py-1.5 px-2 font-mono text-[var(--muted-foreground)] whitespace-nowrap">${esc(s[2])}</td>
+          <td class="py-1.5 pl-2 text-[var(--muted-foreground)]">${esc(s[3])}</td>
+        </tr>
+      `).join("");
+
+      const gapsHtml = m.gaps.map(g => `<li class="text-xs text-[var(--foreground)]">${esc(g)}</li>`).join("");
+
+      document.getElementById("modal-body").innerHTML = `
+        <div class="rounded-md border border-[var(--card-border)] bg-[var(--background)] p-3 text-xs space-y-1">
+          <div class="font-semibold text-[var(--foreground)]">Interactive Standalone Artifact + Full Static Web Bundle</div>
+          <p class="text-[var(--muted-foreground)]">
+            This standalone interactive view embeds an exact cross-filterable spatial cube covering all <strong>${fmtNum(m.total)}</strong> harmonized U.S. mines across 50 states, DC, and Puerto Rico, plus 180 inspectable featured sites with per-field provenance.
+            The complete 1.6 GB MapLibre GL JS + PMTiles vector-footprint application (all ${fmtNum(m.footprints)} mine footprints, ${fmtNum(m.hexes)} H3 Res-5 hexes, ${fmtNum(m.counties)} counties, and 256 on-demand detail shards) is built in <code class="font-mono">web/dist/</code> in your workspace for local hosting or S3/R2/CDN deployment.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-semibold text-xs mb-1.5 text-[var(--foreground)]">Ingested Public Federal &amp; Open Datasets</h3>
+          <div class="overflow-x-auto rounded-md border border-[var(--border)]">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[var(--sidebar)] text-[var(--muted-foreground)]">
+                <tr><th class="py-1.5 px-2.5">Source</th><th class="py-1.5 px-2 text-right">Records</th><th class="py-1.5 px-2">Vintage</th><th class="py-1.5 px-2">License</th></tr>
+              </thead>
+              <tbody class="px-2">${srcRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-semibold text-xs mb-1.5 text-[var(--foreground)]">Documented Coverage Gaps &amp; Limitations</h3>
+          <ul class="list-disc pl-5 space-y-1">${gapsHtml}</ul>
+        </div>
+      `;
+    }
+
+    // Export CSV / GeoJSON of filtered featured sites
+    function downloadBlob(filename, mime, content) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function exportCSV() {
+      const headers = ["mine_id","name","state","county","latitude","longitude","operational_status","reclamation_status","commodity_group","primary_commodity","is_critical_mineral","critical_minerals","mine_type","operator","msha_id","mrds_id","aml_priority","bond_status","avg_employees","annual_coal_tons","sources","record_url"];
+      const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+      const lines = [headers.join(",")];
+      for (const s of agg.filteredSites) {
+        lines.push([s[0],s[1],s[2],s[3],s[4],s[5],DATA.op[s[6]],DATA.rec[s[7]],DATA.cg[s[8]],s[9],s[10]?"true":"false",s[11],DATA.mt[s[12]],s[13],s[14],s[15],s[16],s[17],s[19]??"",s[20]??"",s[23],s[24]].map(q).join(","));
+      }
+      downloadBlob("us_mines_filtered_featured.csv", "text/csv;charset=utf-8", "\uFEFF" + lines.join("\n"));
+    }
+    function exportGeoJSON() {
+      const fc = {
+        type: "FeatureCollection",
+        features: agg.filteredSites.map(s => ({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [s[5], s[4]] },
+          properties: {
+            mine_id: s[0], name: s[1], state: s[2], county: s[3],
+            operational_status: DATA.op[s[6]], reclamation_status: DATA.rec[s[7]],
+            commodity_group: DATA.cg[s[8]], primary_commodity: s[9],
+            is_critical_mineral: Boolean(s[10]), mine_type: DATA.mt[s[12]],
+            operator: s[13], msha_id: s[14], mrds_id: s[15],
+            aml_priority: s[16], bond_status: s[17], sources: s[23], record_url: s[24]
+          }
+        }))
+      };
+      downloadBlob("us_mines_filtered_featured.geojson", "application/geo+json", JSON.stringify(fc, null, 2));
+    }
+
+    function exportDesktopApp() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.classList.remove("light");
+      const head = clone.querySelector("head");
+      // Remove any runtime-injected styles (Tailwind JIT / host styles) while keeping our base <style>
+      head.querySelectorAll("style").forEach((s, idx) => { if (idx > 0) s.remove(); });
+      const themeStyle = document.createElement("style");
+      themeStyle.id = "standalone-desktop-theme";
+      themeStyle.textContent = [
+        "html{--background:#0f172a;--content:#0b1220;--card:#1e293b;--sidebar:#162032;--border:#334155;--card-border:#334155;--foreground:#f1f5f9;--muted-foreground:#94a3b8;--placeholder:#64748b;--primary:#2563eb;--primary-foreground:#ffffff;--secondary:#334155;--secondary-foreground:#f1f5f9;--link:#60a5fa;}",
+        "html.light{--background:#f8fafc;--content:#e2e8f0;--card:#ffffff;--sidebar:#f1f5f9;--border:#cbd5e1;--card-border:#cbd5e1;--foreground:#0f172a;--muted-foreground:#475569;--placeholder:#94a3b8;--primary:#2563eb;--primary-foreground:#ffffff;--secondary:#e2e8f0;--secondary-foreground:#0f172a;--link:#2563eb;}"
+      ].join("\n");
+      head.appendChild(themeStyle);
+
+      // Reset dynamic containers so the downloaded desktop copy initializes cleanly
+      ["op-list","rec-list","cg-list","kpi-strip","chart-op","chart-rec","chart-cg","chart-states","sites-tbody","det-body","modal-body","legend-body"].forEach(id => {
+        const el = clone.querySelector("#" + id);
+        if (el) el.innerHTML = "";
+      });
+      const det = clone.querySelector("#detail-drawer"); if (det) det.classList.add("hidden");
+      const mod = clone.querySelector("#info-modal"); if (mod) mod.classList.add("hidden");
+      const tip = clone.querySelector("#map-tooltip"); if (tip) tip.classList.add("hidden");
+      const tbtn = clone.querySelector("#standalone-theme-btn"); if (tbtn) tbtn.classList.remove("hidden");
+      const dbtn = clone.querySelector("#save-desktop-btn"); if (dbtn) dbtn.classList.add("hidden");
+
+      const docHtml = "<!DOCTYPE html>\n" + clone.outerHTML;
+      downloadBlob("US_Mines_Map.html", "text/html;charset=utf-8", docHtml);
+    }
+
+    // Canvas Mouse & Wheel Interactions
+    let dragging = false, dragStartX = 0, dragStartY = 0, moved = false;
+
+    function hitTest(mx, my) {
+      // 1. Sites first (diamonds)
+      for (let i = drawnSites.length - 1; i >= 0; i--) {
+        const d = drawnSites[i];
+        const dist = Math.hypot(mx - d.px, my - d.py);
+        if (dist <= d.r) return { kind: "site", item: d };
+      }
+      // 2. Clusters
+      for (let i = drawnClusters.length - 1; i >= 0; i--) {
+        const c = drawnClusters[i];
+        const dist = Math.hypot(mx - c.px, my - c.py);
+        if (dist <= c.r + 2) return { kind: "cluster", item: c };
+      }
+      // 3. State choropleth centroid proximity
+      if (state.viewMode === "states") {
+        let best = null, bestDist = 36;
+        for (const sb of drawnStateBoxes) {
+          const dist = Math.hypot(mx - sb.lx, my - sb.ly);
+          if (dist < bestDist) { bestDist = dist; best = sb; }
+        }
+        if (best) return { kind: "state", item: best };
+      }
+      return null;
+    }
+
+    canvas.addEventListener("mousedown", e => {
+      dragging = true; moved = false;
+      dragStartX = e.clientX; dragStartY = e.clientY;
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    canvas.addEventListener("mousemove", e => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+
+      if (dragging) {
+        const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 3) moved = true;
+        dragStartX = e.clientX; dragStartY = e.clientY;
+        if (state.region === "all") {
+          state.insetPanX += dx;
+          state.insetPanY += dy;
+        } else {
+          const proj = getProjection(rect.width, rect.height);
+          state.cam.cx -= dx / (proj.scale * proj.cosLat);
+          state.cam.cy += dy / proj.scale;
+        }
+        tooltipEl.classList.add("hidden");
+        drawMap();
+        return;
+      }
+
+      const hit = hitTest(mx, my);
+      canvas.style.cursor = hit ? "pointer" : "grab";
+      if (!hit) {
+        tooltipEl.classList.add("hidden");
+        return;
+      }
+      let html = "";
+      if (hit.kind === "site") {
+        const s = hit.item.s;
+        html = `<div class="font-semibold text-[var(--foreground)]">${esc(s[1])}</div>
+          <div class="text-[var(--muted-foreground)]">${esc(s[3] ? s[3] + ", " : "")}${esc(s[2])} · ${esc(s[9])}</div>
+          <div class="mt-1 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${PALETTES.op[s[6]]}"></span>${esc(SHORT_OP[s[6]])} · ${esc(SHORT_REC[s[7]])}</div>
+          <div class="text-[var(--link)] mt-1">Click to inspect full provenance</div>`;
+      } else if (hit.kind === "cluster") {
+        const c = hit.item;
+        const labels = { op: SHORT_OP, rec: SHORT_REC, cg: SHORT_CG, crit: ["Non-Critical", "Critical Mineral"] }[state.colorBy];
+        html = `<div class="font-semibold text-[var(--foreground)] tabular-nums">${fmtNum(c.total)} mines in grid cell</div>
+          <div class="text-[var(--muted-foreground)]">Dominant: ${esc(labels[c.dom])}</div>
+          <div class="text-[var(--muted-foreground)] font-mono">${c.lat.toFixed(2)}&deg;N, ${Math.abs(c.lon).toFixed(2)}&deg;W</div>
+          <div class="text-[var(--link)] mt-1">Click to zoom in</div>`;
+      } else if (hit.kind === "state") {
+        const sb = hit.item;
+        html = `<div class="font-semibold text-[var(--foreground)]">${esc(sb.name)} (${sb.code})</div>
+          <div class="tabular-nums text-[var(--muted-foreground)]">${fmtNum(sb.count)} filtered mines</div>
+          <div class="text-[var(--link)] mt-1">Click to filter state</div>`;
+      }
+      tooltipEl.innerHTML = html;
+      tooltipEl.classList.remove("hidden");
+      tooltipEl.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px";
+      tooltipEl.style.top = Math.min(window.innerHeight - 110, e.clientY + 14) + "px";
+    });
+    canvas.addEventListener("mouseleave", () => { tooltipEl.classList.add("hidden"); });
+
+    canvas.addEventListener("click", e => {
+      if (moved) return;
+      const rect = canvas.getBoundingClientRect();
+      const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+      if (!hit) return;
+      if (hit.kind === "site") {
+        openSiteDetail(hit.item.s);
+      } else if (hit.kind === "cluster") {
+        const c = hit.item;
+        state.region = c.lat > 51 ? "ak" : (c.lon < -150 && c.lat < 26 ? "hi" : "conus");
+        state.cam = { cx: c.lon, cy: c.lat, zoom: Math.min(10, Math.max(2.6, state.cam.zoom * 1.7)) };
+        updateRegionButtons();
+        drawMap();
+      } else if (hit.kind === "state") {
+        const code = hit.item.code;
+        state.stateFilter = state.stateFilter === code ? "" : code;
+        document.getElementById("state-select").value = state.stateFilter;
+        recompute();
+      }
+    });
+
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.22 : 0.82;
+      if (state.region === "all") {
+        state.insetZoom = Math.max(0.7, Math.min(6, state.insetZoom * factor));
+      } else {
+        state.cam.zoom = Math.max(0.65, Math.min(18, state.cam.zoom * factor));
+      }
+      drawMap();
+    }, { passive: false });
+
+    // Wire All Controls
+    function bindEvents() {
+      document.querySelectorAll(".region-btn").forEach(btn =>
+        btn.addEventListener("click", () => setRegion(btn.dataset.region))
+      );
+      document.querySelectorAll(".view-btn").forEach(btn =>
+        btn.addEventListener("click", () => { state.viewMode = btn.dataset.view; updateViewButtons(); drawMap(); })
+      );
+      document.getElementById("color-by").addEventListener("change", e => {
+        state.colorBy = e.target.value;
+        recompute();
+      });
+      document.getElementById("state-select").addEventListener("change", e => {
+        state.stateFilter = e.target.value;
+        recompute();
+      });
+      document.getElementById("crit-only").addEventListener("change", e => {
+        state.critOnly = e.target.checked;
+        recompute();
+      });
+      document.getElementById("search-input").addEventListener("input", e => {
+        state.search = e.target.value;
+        recompute();
+      });
+      document.getElementById("reset-filters-btn").addEventListener("click", () => {
+        state.stateFilter = "";
+        state.search = "";
+        state.critOnly = false;
+        state.opMask = new Set([0,1,2,3,4,5,6]);
+        state.recMask = new Set([0,1,2,3,4,5,6]);
+        state.cgMask = new Set([0,1,2,3,4]);
+        document.getElementById("state-select").value = "";
+        document.getElementById("search-input").value = "";
+        document.getElementById("crit-only").checked = false;
+        recompute();
+      });
+
+      // Delegated facet checkboxes & All/None
+      document.getElementById("filter-sidebar").addEventListener("change", e => {
+        const cb = e.target.closest(".facet-cb");
+        if (!cb) return;
+        const set = cb.dataset.group === "op" ? state.opMask : cb.dataset.group === "rec" ? state.recMask : state.cgMask;
+        const idx = Number(cb.dataset.idx);
+        if (cb.checked) set.add(idx); else set.delete(idx);
+        recompute();
+      });
+      document.querySelectorAll(".grp-btn").forEach(btn =>
+        btn.addEventListener("click", () => {
+          const g = btn.dataset.group, act = btn.dataset.act;
+          const max = g === "cg" ? 5 : 7;
+          const set = g === "op" ? state.opMask : g === "rec" ? state.recMask : state.cgMask;
+          set.clear();
+          if (act === "all") for (let i = 0; i < max; i++) set.add(i);
+          recompute();
+        })
+      );
+
+      // Layers & Opacity
+      ["clusters","sites","states","labels","grid"].forEach(k => {
+        document.getElementById("lyr-" + k).addEventListener("change", e => { state.layers[k] = e.target.checked; drawMap(); });
+      });
+      ["clusters","sites","states"].forEach(k => {
+        document.getElementById("opa-" + k).addEventListener("input", e => { state.opacity[k] = Number(e.target.value) / 100; drawMap(); });
+      });
+
+      // Zoom buttons
+      document.getElementById("zoom-in").addEventListener("click", () => {
+        if (state.region === "all") state.insetZoom = Math.min(6, state.insetZoom * 1.3);
+        else state.cam.zoom = Math.min(18, state.cam.zoom * 1.35);
+        drawMap();
+      });
+      document.getElementById("zoom-out").addEventListener("click", () => {
+        if (state.region === "all") state.insetZoom = Math.max(0.7, state.insetZoom / 1.3);
+        else state.cam.zoom = Math.max(0.65, state.cam.zoom / 1.35);
+        drawMap();
+      });
+      document.getElementById("zoom-reset").addEventListener("click", () => setRegion("all"));
+
+      // Drawers, Tabs & Modals
+      document.getElementById("toggle-filters-btn").addEventListener("click", () => {
+        state.filtersOpen = !state.filtersOpen;
+        document.getElementById("filter-sidebar").classList.toggle("hidden", !state.filtersOpen);
+        setTimeout(drawMap, 20);
+      });
+      document.getElementById("toggle-explorer-btn").addEventListener("click", () => {
+        state.explorerOpen = !state.explorerOpen;
+        document.getElementById("explorer-drawer").classList.toggle("hidden", !state.explorerOpen);
+        setTimeout(drawMap, 20);
+      });
+      document.querySelectorAll(".exp-tab").forEach(btn =>
+        btn.addEventListener("click", () => { state.explorerTab = btn.dataset.tab; updateTabButtons(); })
+      );
+      document.getElementById("det-close").addEventListener("click", () => {
+        state.selectedSiteId = null;
+        document.getElementById("detail-drawer").classList.add("hidden");
+        renderTable(); drawMap();
+      });
+      document.getElementById("legend-toggle").addEventListener("click", () => {
+        state.legendCollapsed = !state.legendCollapsed;
+        renderLegend();
+      });
+      document.getElementById("info-btn").addEventListener("click", () => {
+        document.getElementById("info-modal").classList.remove("hidden");
+      });
+      document.getElementById("modal-close").addEventListener("click", () => {
+        document.getElementById("info-modal").classList.add("hidden");
+      });
+      document.getElementById("info-modal").addEventListener("click", e => {
+        if (e.target.id === "info-modal") document.getElementById("info-modal").classList.add("hidden");
+      });
+      document.getElementById("export-csv-btn").addEventListener("click", exportCSV);
+      document.getElementById("export-geojson-btn").addEventListener("click", exportGeoJSON);
+      const saveDesk = document.getElementById("save-desktop-btn");
+      if (saveDesk) saveDesk.addEventListener("click", exportDesktopApp);
+      const themeBtn = document.getElementById("standalone-theme-btn");
+      if (themeBtn) themeBtn.addEventListener("click", () => {
+        document.documentElement.classList.toggle("light");
+        window.dispatchEvent(new Event("themechange"));
+      });
+
+      // Chart bar cross-filter
+      document.getElementById("tab-charts").addEventListener("click", e => {
+        const btn = e.target.closest(".chart-bar");
+        if (!btn) return;
+        const chart = btn.dataset.chart, key = btn.dataset.key;
+        if (chart === "st") {
+          state.stateFilter = state.stateFilter === key ? "" : key;
+          document.getElementById("state-select").value = state.stateFilter;
+        } else {
+          const idx = Number(key);
+          const set = chart === "op" ? state.opMask : chart === "rec" ? state.recMask : state.cgMask;
+          const max = chart === "cg" ? 5 : 7;
+          if (set.size === 1 && set.has(idx)) {
+            for (let i = 0; i < max; i++) set.add(i);
+          } else {
+            set.clear(); set.add(idx);
+          }
+        }
+        recompute();
+      });
+
+      // Table sort & row click
+      document.querySelectorAll("th[data-sort]").forEach(th =>
+        th.addEventListener("click", () => {
+          const c = th.dataset.sort;
+          if (state.sortCol === c) state.sortDir *= -1;
+          else { state.sortCol = c; state.sortDir = c === "emp" ? -1 : 1; }
+          sortSites(); renderTable();
+        })
+      );
+      document.getElementById("sites-tbody").addEventListener("click", e => {
+        const tr = e.target.closest(".site-row");
+        if (!tr) return;
+        const site = DATA.sites.find(s => s[0] === tr.dataset.site);
+        if (site) openSiteDetail(site);
+      });
+
+      // Resize & Live Theme Change Sync
+      window.addEventListener("resize", drawMap);
+      window.addEventListener("themechange", drawMap);
+    }
+
+    async function init() {
+      try {
+        const [metaBytes, cubeBytes] = await Promise.all([gunzipB64(META_B64), gunzipB64(CUBE_B64)]);
+        DATA = JSON.parse(new TextDecoder().decode(metaBytes));
+        CUBE = parseCube(cubeBytes);
+
+        document.getElementById("hdr-subtitle").textContent =
+          `${fmtNum(DATA.meta.total)} U.S. mines · ${fmtNum(DATA.meta.footprints)} footprints · Built ${DATA.meta.built}`;
+        document.getElementById("match-subline").textContent =
+          `${fmtNum(DATA.meta.exact)} exact · ${fmtNum(DATA.meta.fallback)} county fallback`;
+
+        buildFilterLists();
+        renderInfoModal();
+        bindEvents();
+        updateRegionButtons();
+        updateViewButtons();
+        updateTabButtons();
+        recompute();
+      } catch (err) {
+        document.getElementById("hdr-subtitle").textContent = "Error loading embedded data: " + err.message;
+        console.error(err);
+      }
+    }
+
+    init();
+  })();
+  </script>
+
+
+</body></html>

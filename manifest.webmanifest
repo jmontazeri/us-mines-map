@@ -1,0 +1,18 @@
+{
+  "name": "U.S. Mines Interactive Map & Explorer",
+  "short_name": "U.S. Mines Map",
+  "description": "Interactive map of 596,615 harmonized U.S. mining operations from public federal datasets (MSHA, USGS, OSMRE, EPA, BLM, Census).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

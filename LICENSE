@@ -1,0 +1,52 @@
+MIT License
+
+Copyright (c) 2026 U.S. Mines Interactive Web Map Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+===============================================================================
+DATA & THIRD-PARTY ATTRIBUTION NOTICES
+===============================================================================
+
+The software code in this repository is licensed under the MIT License above.
+The underlying public geospatial and tabular datasets ingested by the ETL
+pipeline retain their respective public-domain and open licenses:
+
+1. U.S. Government Works (Public Domain, 17 U.S.C. § 105):
+   - U.S. Department of Labor, Mine Safety and Health Administration (MSHA):
+     Mines, Quarterly Employment & Coal Production, Address of Record,
+     Controller/Operator History.
+   - U.S. Geological Survey (USGS): Mineral Resources Data System (MRDS),
+     USMIN Mineral Deposit Database (CC0 1.0), National Mine Waste Inventory
+     (NMWI, CC0 1.0), 3DEP, NLCD, WBD/NHD, National Transportation, USGSTopo.
+   - Office of Surface Mining Reclamation and Enforcement (OSMRE): e-AMLIS,
+     GeoMine (SMCRA Permits, Bonds, PMLU, Prep Plants, Refuse), National Mine
+     Map Repository (NMMR).
+   - U.S. Environmental Protection Agency (EPA): FRS/SEMS Superfund NPL.
+   - Bureau of Land Management (BLM): Mineral & Land Records System (MLRS).
+   - U.S. Census Bureau: 2025 Cartographic Boundary Files & Population Estimates.
+
+2. Open-Licensed Regional & Contextual Data:
+   - SkyTruth, Appalachian Voices & Duke University (Appalachian Surface-Mine
+     Footprints & Appalachian Mine Land Recovery / ARM): Apache License 2.0
+     (Pericak et al. 2018, CC-BY 4.0).
+   - OpenStreetMap / OpenFreeMap: Open Database License (ODbL 1.0).
+   - Macrostrat / USGS SGMC Geology: Creative Commons Attribution 4.0 (CC-BY 4.0).
+   - OpenTopoMap / OpenRailwayMap: ODbL 1.0 / CC-BY-SA.
+   - Esri World Imagery / Light Gray Canvas: Tiles © Esri (public tile service).
